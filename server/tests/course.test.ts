@@ -7,6 +7,23 @@ const question = { type: 'MULTIPLE_CHOICE', text: 'Simplify 3x + 2x', options: [
 const quizBody = { type: 'QUIZ', title: 'Like terms', topic: 'Algebra', maxAttempts: 1, questions: [question] };
 
 describe('courses', () => {
+  it('previews a course a student may join, without its content', async () => {
+    const { teacher, student } = await classroom();
+    const { body } = await as(teacher).post('/courses', { title: 'Physics', subject: 'Physics', form: 1, topics: ['Forces'] });
+    const url = `/courses/${body.course.id}`;
+    await as(teacher).post(`${url}/materials`, { type: 'NOTE', title: 'Forces', topic: 'Forces', body: 'Push and pull' });
+    const preview = await as(student).get(url);
+    expect(preview.status).toBe(200);
+    expect(preview.body.course).toMatchObject({ enrolled: false, title: 'Physics', topics: ['Forces'], materials: [], assignments: [] });
+    await as(student).post(`${url}/enroll`);
+    const inside = (await as(student).get(url)).body.course;
+    expect(inside.enrolled).toBe(true);
+    expect(inside.materials).toHaveLength(1);
+    await as(student).del(`${url}/enroll`);
+    await as(teacher).patch(url, { active: false });
+    expect((await as(student).get(url)).status).toBe(403);
+  });
+
   it('lets a teacher create, edit and delete an own course', async () => {
     const { teacher } = await classroom();
     const created = await as(teacher).post('/courses', { title: 'Physics', subject: 'Physics', form: 3, description: 'Forces', topics: ['Forces'] });

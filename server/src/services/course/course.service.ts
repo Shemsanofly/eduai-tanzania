@@ -143,9 +143,17 @@ export async function leaveCourse(user: AuthUser, courseId: string): Promise<voi
 }
 
 /** Everything one course page needs, shaped for the reader. */
+/** What a student sees before joining: enough to decide, none of the content. */
+async function preview(user: AuthUser, courseId: string) {
+  const course = (await catalogue(user)).find((c) => c.id === courseId);
+  if (!course) throw forbidden('NOT_ENROLLED', 'Enrol in this course first.');
+  return { ...course, topicMastery: null, materials: [], assignments: [] };
+}
+
 export async function courseDetail(user: AuthUser, courseId: string) {
-  await readCourse(user, courseId);
   const isStudent = user.role === 'STUDENT';
+  if (isStudent && !(await isEnrolled(user.id, courseId))) return preview(user, courseId);
+  await readCourse(user, courseId);
   const [course, materials, assignments] = await Promise.all([
     prisma.course.findUniqueOrThrow({ where: { id: courseId }, select: summary }),
     prisma.material.findMany({
@@ -162,7 +170,7 @@ export async function courseDetail(user: AuthUser, courseId: string) {
   ]);
   const [history] = isStudent ? await getLearningHistory(user.id, courseId) : [];
   return {
-    ...present(course),
+    ...present(course), ...(isStudent && { enrolled: true }),
     progress: history?.progress ?? null, average: history?.average ?? null, topicMastery: history?.topics ?? null,
     materials: materials.map(({ progress, ...material }) => ({ ...material, completed: !!progress[0]?.completedAt })),
     assignments: assignments.map(({ attempts, _count, ...assignment }) => ({

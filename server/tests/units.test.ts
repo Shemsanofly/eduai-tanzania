@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { buildPathway } from '../src/services/aiengine/pathway.js';
 import { findTopic, knowledge } from '../src/services/aiengine/knowledge/index.js';
 import { DemoProvider } from '../src/services/aiengine/providers/demo.provider.js';
 import { solveEquation } from '../src/services/aiengine/providers/equation-solver.js';
@@ -60,4 +61,14 @@ describe('demonstration drafts', () => {
 
 it('protects spreadsheets from formulas in names', () => {
   expect(toCsv([['=HYPERLINK("x")', 'a,b', 3, null]])).toBe('\uFEFF"\'=HYPERLINK(""x"")","a,b",3,\r\n');
+});
+
+describe('study plan', () => {
+  const history = (changes: object) => ({ title: 'Mathematics', topics: [{ topic: 'Algebra', mastery: 80, answers: 5 }], trend: 2, missed: [], ...changes }) as never;
+  const plan = (changes: object) => buildPathway({ history: history(changes), language: 'EN', firstName: 'Gift', materials: [], openWork: [], interest: null } as never).content;
+  it('praises steady work, but not missed work or falling results', () => {
+    expect(plan({})).toContain('Well done, Gift');
+    expect(plan({ missed: [{ id: '1', title: 'Quiz', dueDate: new Date() }] })).not.toContain('Well done');
+    expect(plan({ trend: -20 })).not.toContain('Well done');
+  });
 });

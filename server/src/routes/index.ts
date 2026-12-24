@@ -63,7 +63,7 @@ api.post('/reviews/recommendations/:id', teacher, learning.reviewRecommendation)
 api.get('/insights/courses/:id', staff, requirePremium, learning.courseInsights);
 api.get('/insights/school', schoolAdmin, requirePremium, learning.schoolInsights);
 
-api.get('/tutor/status', student, learning.tutorStatus);
+api.get('/tutor/status', member, learning.tutorStatus);
 api.post('/tutor/ask', student, requirePremium, tutorLimit, learning.askTutor);
 api.get('/tutor/conversations', student, learning.listConversations);
 api.get('/tutor/conversations/:id', student, learning.getConversation);

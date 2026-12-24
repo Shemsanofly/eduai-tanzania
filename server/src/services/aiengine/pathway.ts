@@ -59,11 +59,15 @@ export function buildPathway({ history, language, firstName, materials, openWork
 
 function describe(weak: { topic: string; mastery: number | null }[], history: CourseHistory, language: Language, name: string): string {
   const list = (and: string) => weak.map((w) => `${w.topic} (${w.mastery}%)`).join(` ${and} `);
+  // Good topic marks do not make a missed quiz or a clear fall in results good news.
+  const steady = !history.missed.length && (history.trend === null || history.trend > -10);
   if (language === 'SW') {
+    if (!weak.length && !steady) return `${name}, unaelewa mada za ${history.title}, lakini umekosa kazi au matokeo yako ya karibuni yameshuka. Fuata hatua zilizo hapa chini na umuulize mwalimu wako ukikwama.`;
     return weak.length
       ? `${name}, matokeo yako ya ${history.title} yanaonyesha unahitaji mazoezi zaidi ya ${list('na')}. Anza kwa kupitia tena mada, kisha soma nyenzo ulizopewa, halafu jibu maswali ya mazoezi bila kuangalia majibu.`
       : `Hongera ${name}! Unaendelea vizuri katika ${history.title}. Uko tayari kwa hatua inayofuata.`;
   }
+  if (!weak.length && !steady) return `${name}, you understand the topics of ${history.title}, but you missed work or your latest results fell. Follow the steps below and ask your teacher if you get stuck.`;
   return weak.length
     ? `${name}, your results in ${history.title} show that you need more practice in ${list('and')}. Start by going back over the topic, then read the material below, then answer the practice questions without looking at the answers.`
     : `Well done, ${name}. You are doing well in ${history.title} and you are ready for the next step.`;
