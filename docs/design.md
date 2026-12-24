@@ -48,6 +48,8 @@ another one that the diagram does not allow.
 | 8 | How does a parent prove the link to a child? | Registration number **and** the student's private link code, which the student and the school office can see. |
 | 9 | Who may register as a teacher? | Anyone with the school's join code, but the account is `PENDING` until an administrator approves it. |
 | 10 | Course has one `teacherId`. | Kept. An administrator can reassign a course; access moves with it immediately. |
+| 11 | The overview gives presentation no arrow to `notification`, but people must be able to open their notification history. | One arrow is added: `NotificationController` reads the inbox. It cannot send anything. |
+| 12 | Two arrows wait for a date (`after(30 days)`, `dateReached`). What fires them? | `src/jobs.ts` runs every ten minutes. Access is also checked against the date on every request, so premium ends on time even between two runs. |
 
 ## State machines
 

@@ -61,7 +61,7 @@ export function useI18n() {
     const date = (value: string, withYear = true) => {
       const p = parts(value);
       const month = language === 'SW' ? MONTHS_SW[Number(p.month) - 1] : new Date(2000, Number(p.month) - 1, 1).toLocaleString('en-GB', { month: 'short' });
-      return `${p.day} ${month}${withYear ? ` ${p.year}` : ''}`;
+      return `${Number(p.day)} ${month}${withYear ? ` ${p.year}` : ''}`;
     };
     return {
       t, language, date,

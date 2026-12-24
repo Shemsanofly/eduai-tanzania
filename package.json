@@ -1,0 +1,16 @@
+{
+  "name": "eduai-tanzania",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Convenience scripts. The client and the server are separate applications.",
+  "scripts": {
+    "setup": "npm ci --prefix server && npm ci --prefix client && npm run db:setup",
+    "db:setup": "npm run db:migrate --prefix server && npm run db:seed --prefix server",
+    "dev:api": "npm run dev --prefix server",
+    "dev:web": "npm run dev --prefix client",
+    "build": "npm run build --prefix server && npm run build --prefix client",
+    "typecheck": "npm run typecheck --prefix server && npm run typecheck --prefix client",
+    "test": "npm test --prefix server && npm test --prefix client",
+    "test:e2e": "npm test --prefix e2e"
+  }
+}
