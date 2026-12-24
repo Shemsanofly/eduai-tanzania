@@ -58,6 +58,11 @@ export const templates = {
     titleEn: 'Payment was not completed', titleSw: 'Malipo hayakukamilika',
     bodyEn: `We could not verify ${tzs(amount)} for ${plan}. AI services stay off. You can try again.`, bodySw: `Hatukuweza kuthibitisha ${tzs(amount)} kwa ${plan}. Huduma za AI bado zimezimwa. Unaweza kujaribu tena.`,
   }),
+  paymentLate: (amount: number, reference: string): Bilingual => ({
+    titleEn: 'A late payment has arrived', titleSw: 'Malipo yaliyochelewa yamefika',
+    bodyEn: `${tzs(amount)} with reference ${reference} arrived after the request had ended, and your subscription did not need it. Contact EduAI support about a refund.`,
+    bodySw: `${tzs(amount)} yenye kumbukumbu ${reference} yalifika baada ya ombi kuisha, na usajili wako haukuyahitaji. Wasiliana na EduAI kuhusu kurejeshewa pesa.`,
+  }),
   subscriptionEnding: (plan: string, expiry: Date): Bilingual => ({
     titleEn: 'Subscription ends soon', titleSw: 'Usajili unakaribia kuisha',
     bodyEn: `${plan} ends on ${day(expiry)}. Renew afterwards to keep AI services.`, bodySw: `${plan} unaisha tarehe ${day(expiry)}. Huisha baada ya hapo ili kuendelea na huduma za AI.`,

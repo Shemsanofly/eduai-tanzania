@@ -50,7 +50,8 @@ export async function listReviews(req: Request, res: Response): Promise<void> {
   res.json({ recommendations: await recommendations.listForReview(currentUser(req).id, query(req, schemas.reviewListSchema).status) });
 }
 export async function editRecommendation(req: Request, res: Response): Promise<void> {
-  res.json({ recommendation: await recommendations.editRecommendation(currentUser(req), idParam(req), body(req, schemas.editRecommendationSchema).content) });
+  const { content, seenAt } = body(req, schemas.editRecommendationSchema);
+  res.json({ recommendation: await recommendations.editRecommendation(currentUser(req), idParam(req), content, seenAt) });
 }
 export async function reviewRecommendation(req: Request, res: Response): Promise<void> {
   res.json({ recommendation: await recommendations.reviewRecommendation(currentUser(req), idParam(req), body(req, schemas.reviewSchema)) });

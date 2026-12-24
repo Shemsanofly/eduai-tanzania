@@ -2,7 +2,7 @@ import type { Request, Response } from 'express';
 import { z } from 'zod';
 import { currentSchoolId, currentUser } from '../middleware/auth.js';
 import { body, idParam, query } from '../middleware/validate.js';
-import { isSigned } from '../services/subscription/gateways/signature.js';
+import { isSigned, signCallback } from '../services/subscription/gateways/signature.js';
 import * as subscriptions from '../services/subscription/subscription.service.js';
 import { unauthorized } from '../utils/errors.js';
 import { language } from '../validators/common.js';
@@ -47,17 +47,20 @@ export async function receiptFile(req: Request, res: Response): Promise<void> {
 
 /** SubscriptionController.handleCallback(). Public, so the signature is checked before anything else. */
 export async function handleCallback(req: Request, res: Response): Promise<void> {
-  const callback = body(req, schemas.callbackSchema);
-  if (!isSigned(callback, req.get('X-Callback-Signature'))) throw unauthorized('BAD_SIGNATURE', 'The signature is not valid.');
-  await subscriptions.handleCallback(callback.reference);
+  await receive(body(req, schemas.callbackSchema), req.get('X-Callback-Signature'));
   res.json({ received: true });
 }
+async function receive(callback: { reference: string; status: string }, signature: string | undefined): Promise<void> {
+  if (!isSigned(callback, signature)) throw unauthorized('BAD_SIGNATURE', 'The signature is not valid.');
+  await subscriptions.handleCallback(callback.reference);
+}
 
-/** The simulated phone. It answers the prompt and then does what the operator's callback would do. */
+/** The simulated phone. It answers the prompt, then sends the signed callback an operator would send, through the same check. */
 export async function sandboxConfirmPin(req: Request, res: Response): Promise<void> {
   const { reference, outcome } = body(req, schemas.pinSchema);
   await subscriptions.sandboxConfirmPin(admin(req), reference, outcome);
-  await subscriptions.handleCallback(reference);
+  const callback = { reference, status: outcome };
+  await receive(callback, signCallback(callback));
   res.json(await subscriptions.currentSubscription(currentSchoolId(req)));
 }
 export async function sandboxExpire(req: Request, res: Response): Promise<void> {

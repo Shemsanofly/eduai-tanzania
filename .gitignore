@@ -14,3 +14,4 @@ e2e/playwright-report/
 skills-lock.json
 .superpowers/
 coverage/
+.vitest/

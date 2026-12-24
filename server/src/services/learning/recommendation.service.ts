@@ -17,19 +17,22 @@ const detail = {
 } satisfies Prisma.RecommendationInclude;
 
 /** Moves the state along one arrow of the diagram and records it. The condition on `from` makes concurrent reviews safe. */
-async function fire(tx: Prisma.TransactionClient, rec: { id: string; status: RecStatus }, event: RecommendationEvent, by: { id: string | null; schoolId: string | null }, data: Prisma.RecommendationUpdateManyMutationInput = {}): Promise<RecStatus> {
+async function fire(tx: Prisma.TransactionClient, rec: { id: string; status: RecStatus; updatedAt?: Date }, event: RecommendationEvent, by: { id: string | null; schoolId: string | null }, data: Prisma.RecommendationUpdateManyMutationInput = {}): Promise<RecStatus> {
   const to = nextState('Recommendation', recommendationTransitions, rec.status, event);
-  const { count } = await tx.recommendation.updateMany({ where: { id: rec.id, status: rec.status }, data: { ...data, status: to } });
+  const { count } = await tx.recommendation.updateMany({ where: { id: rec.id, status: rec.status, updatedAt: rec.updatedAt }, data: { ...data, status: to } });
   if (!count) throw conflict('INVALID_TRANSITION', 'Someone else has just changed this recommendation.');
   await audit({ schoolId: by.schoolId, actorId: by.id, action: 'RECOMMENDATION_STATE', entityType: 'Recommendation', entityId: rec.id, detail: { from: rec.status, to, event } }, tx);
   return to;
 }
 
-/** Guard on the "approve" arrow: [teacher assigned to course]. */
-async function reviewable(user: AuthUser, id: string) {
+/** Guard on the "approve" arrow: [teacher assigned to course]. The teacher must also have read the text as it is now. */
+async function reviewable(user: AuthUser, id: string, seenAt?: Date) {
   const rec = await prisma.recommendation.findFirst({ where: { id, course: { schoolId: user.schoolId! } } });
   if (!rec) throw notFound('The recommendation');
   if (!(await checkAssignment(user.id, rec.courseId))) throw forbidden('COURSE_NOT_ASSIGNED', 'This course is assigned to another teacher.');
+  if (rec.status === 'PENDING_REVIEW' && seenAt && seenAt.getTime() !== rec.updatedAt.getTime()) {
+    throw conflict('PLAN_CHANGED', 'New results have changed this study plan. Read it again before you decide.');
+  }
   return rec;
 }
 
@@ -41,15 +44,15 @@ export function listForReview(teacherId: string, which: 'PENDING' | 'DECIDED') {
 }
 
 /** PendingReview --edit / save changes--> PendingReview */
-export async function editRecommendation(user: AuthUser, id: string, content: string) {
-  const rec = await reviewable(user, id);
+export async function editRecommendation(user: AuthUser, id: string, content: string, seenAt: Date) {
+  const rec = await reviewable(user, id, seenAt);
   await prisma.$transaction((tx) => fire(tx, rec, 'edit', user, { content, editedAt: new Date() }));
   return prisma.recommendation.findUniqueOrThrow({ where: { id }, include: detail });
 }
 
 /** Sequence messages 13 to 16: reviewRecommendation(decision), updateStatus(PUBLISHED) or updateStatus(REJECTED, reason), notifyStudent. */
-export async function reviewRecommendation(user: AuthUser, id: string, input: { decision: 'APPROVED' | 'REJECTED'; reason?: string; content?: string }) {
-  const rec = await reviewable(user, id);
+export async function reviewRecommendation(user: AuthUser, id: string, input: { decision: 'APPROVED' | 'REJECTED'; reason?: string; content?: string; seenAt?: Date }) {
+  const rec = await reviewable(user, id, input.seenAt);
   await prisma.$transaction(async (tx) => {
     if (input.decision === 'REJECTED') {
       await fire(tx, rec, 'reject', user, { reason: input.reason });
@@ -75,9 +78,11 @@ export async function myRecommendations(studentId: string) {
 /** Published --studentFinishes [all activities done]--> Completed */
 export async function completeActivity(user: AuthUser, recommendationId: string, activityId: string) {
   await prisma.$transaction(async (tx) => {
+    // Without the lock, two activities ticked together would each still see the other one open.
+    await tx.$queryRaw`SELECT id FROM "Recommendation" WHERE id = ${recommendationId}::uuid FOR UPDATE`;
     const rec = await tx.recommendation.findFirst({ where: { id: recommendationId, studentId: user.id, status: { in: VISIBLE } }, include: { activities: true } });
     if (!rec || !rec.activities.some((a) => a.id === activityId)) throw notFound('The activity');
-    if (rec.status !== 'PUBLISHED') throw conflict('INVALID_TRANSITION', 'This study plan is already closed.');
+    if (rec.status !== 'PUBLISHED' || (rec.expiresAt && rec.expiresAt < new Date())) throw conflict('INVALID_TRANSITION', 'This study plan is already closed.');
     await tx.recommendationActivity.updateMany({ where: { id: activityId, completedAt: null }, data: { completedAt: new Date() } });
     const left = await tx.recommendationActivity.count({ where: { recommendationId, completedAt: null } });
     if (!left) await fire(tx, rec, 'studentFinishes', user, { completedAt: new Date() });

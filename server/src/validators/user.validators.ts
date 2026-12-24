@@ -38,6 +38,8 @@ export const listUsersSchema = z.object({
   search: z.string().trim().max(100).optional(),
   page: z.coerce.number().int().min(1).default(1),
 });
+export const userChangesSchema = z.object({ fullName: text(120, 2), form, regNo }).partial();
+export const operatorResetSchema = z.object({ email });
 export const userStatusSchema = z.object({ status: z.enum(['ACTIVE', 'SUSPENDED']) });
 export const userRoleSchema = z.object({ role: z.enum(['TEACHER', 'SCHOOL_ADMIN']) });
 export const schoolSchema = z.object({ name: text(160, 3), region: text(60), district: text(60).nullable() }).partial();
@@ -50,5 +52,6 @@ export type RegisterParent = z.infer<typeof registerParentSchema>;
 export type RegisterSchool = z.infer<typeof registerSchoolSchema>;
 export type ProfileChanges = z.infer<typeof profileSchema>;
 export type CreateUser = z.infer<typeof createUserSchema>;
+export type UserChanges = z.infer<typeof userChangesSchema>;
 export type ListUsers = z.infer<typeof listUsersSchema>;
 export type LinkRequest = z.infer<typeof linkSchema>;

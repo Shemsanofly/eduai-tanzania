@@ -85,6 +85,12 @@ export function AttemptResult({ attempt, recommendation }: { attempt: Attempt; r
       </div>
       {has(recKey) && <p className="mb-6 rounded-lg bg-teal-wash px-5 py-4 text-teal-dark">{t(recKey)}</p>}
       {attempt.teacherNote && <Panel className="mb-6"><h2 className="mb-1 text-lg">{t('result.teacherNote')}</h2><p className="whitespace-pre-line">{attempt.teacherNote}</p></Panel>}
+      {attempt.answersHidden && (
+        <Panel className="mb-6 flex flex-wrap items-center justify-between gap-4">
+          <p className="min-w-60 flex-1">{t('result.hidden')}</p>
+          <ButtonLink to={`/app/assignments/${attempt.assignment.id}`} variant="outline">{t('work.again')}</ButtonLink>
+        </Panel>
+      )}
       <ol className="space-y-4">
         {attempt.answers.map(({ id, response, correct, marksAwarded, question }) => (
           <li key={id} className="panel p-5">

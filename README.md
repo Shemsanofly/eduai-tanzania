@@ -162,11 +162,16 @@ npm run build
 ```
 
 Start the API with `NODE_ENV=production npm start --prefix server`. Serve `client/dist` from a web server that forwards `/api`
-to the API on the **same address**, over HTTPS: the sign-in cookie is only sent that way.
+to the API on the **same address**, over HTTPS: the sign-in cookie is only sent that way. Two settings in `.env` matter here:
+
+- `TRUST_PROXY=1` when that web server sets `X-Forwarded-For`. Without it, everybody shares one rate limit.
+- `ALLOW_SANDBOX_PAYMENTS=true` only for a demonstration server. Without a real payment gateway the API refuses to start in
+  production, because simulated payments would give paid services away.
 
 ## Known limits
 
 - Uploaded files are stored on the disk of the API server, and rate limits are counted in its memory. More than one API
   server would need shared storage for both.
 - The time-based jobs run inside the API process.
-- There is no password reset by email. An administrator resets the password of a student or teacher.
+- There is no password reset by email. A school administrator resets the password of staff, students and parents whose
+  children are all in that school. EduAI staff do it for a school's only administrator and for other parents.

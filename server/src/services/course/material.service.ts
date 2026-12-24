@@ -4,6 +4,7 @@ import { env } from '../../config/env.js';
 import { prisma } from '../../persistence/prisma.js';
 import type { AuthUser } from '../../persistence/user.repository.js';
 import { AppError, badRequest, notFound } from '../../utils/errors.js';
+import { removeStoredFile, storedPath } from '../../utils/stored-files.js';
 import { contentMatches, kindOf } from '../../utils/file-signature.js';
 import type { MaterialInput } from '../../validators/course.validators.js';
 import { readCourse, teachCourse } from './course.service.js';
@@ -14,7 +15,6 @@ export interface UploadedFile {
   originalname: string;
   size: number;
 }
-const storedPath = (name: string) => path.join(env.uploadDir, path.basename(name));
 export const discardUpload = (file?: UploadedFile) => (file ? rm(file.path, { force: true }) : Promise.resolve());
 
 /** Sequence messages 22 and 23: uploadMaterial(file), saveMaterial(). */
@@ -84,5 +84,5 @@ export async function deleteMaterial(user: AuthUser, id: string): Promise<void> 
   const material = await findMaterial(id);
   await teachCourse(user, material.courseId);
   await prisma.material.delete({ where: { id } });
-  if (material.type !== 'LINK' && material.fileUrl) await rm(storedPath(material.fileUrl), { force: true });
+  if (material.type !== 'LINK') await removeStoredFile(material.fileUrl);
 }

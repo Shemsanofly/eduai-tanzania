@@ -60,10 +60,11 @@ export type StudentReport = Awaited<ReturnType<typeof getReport>>;
 export async function viewReport(user: AuthUser, studentId: string): Promise<StudentReport> {
   await assertMayView(user, studentId);
   const report = await getReport(studentId, user.role === 'TEACHER' ? user.id : undefined);
-  // The risk level is the engine's opinion. Families hear about it only through an alert a teacher has approved.
-  if (user.role === 'PARENT' || user.role === 'STUDENT') for (const course of report.courses) course.riskLevel = 'NOT_ASSESSED';
-  return report;
+  return user.role === 'PARENT' || user.role === 'STUDENT' ? forFamilies(report) : report;
 }
+
+/** The risk level is the engine's opinion. Families hear about it only through an alert a teacher has approved. */
+const forFamilies = (report: StudentReport): StudentReport => ({ ...report, courses: report.courses.map((course) => ({ ...course, riskLevel: 'NOT_ASSESSED' })) });
 
 export async function parentOverview(parentId: string) {
   const links = await prisma.parentStudentLink.findMany({ where: { parentId }, orderBy: { createdAt: 'asc' }, select: { relationship: true, studentId: true } });
@@ -81,17 +82,21 @@ export async function parentOverview(parentId: string) {
 /** Freezes every active student's report under a term name and tells the families. */
 export async function publishTermReports(admin: AuthUser, term: string): Promise<number> {
   const schoolId = admin.schoolId!;
-  if (await prisma.academicReport.count({ where: { term, student: { schoolId } } })) throw conflict('TERM_PUBLISHED', 'Reports for this term are already published.');
   const students = await prisma.student.findMany({
     where: { schoolId, user: { status: 'ACTIVE' }, enrollments: { some: {} } }, include: { user: { select: { fullName: true } }, parentLinks: { select: { parentId: true } } },
   });
   if (!students.length) throw conflict('NO_STUDENTS', 'No student is enrolled in a course yet.');
-  const snapshots = await Promise.all(students.map(async (s) => ({ studentId: s.userId, term, data: JSON.parse(JSON.stringify(await getReport(s.userId))) as Prisma.InputJsonValue })));
-  await prisma.academicReport.createMany({ data: snapshots });
+  const snapshots = await Promise.all(students.map(async (s) => ({ studentId: s.userId, term, data: JSON.parse(JSON.stringify(forFamilies(await getReport(s.userId)))) as Prisma.InputJsonValue })));
+  await prisma.$transaction(async (tx) => {
+    // Two administrators may press the button together. The second waits here and then finds the term published.
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`term:${schoolId}`}))`;
+    if (await tx.academicReport.count({ where: { term, student: { schoolId } } })) throw conflict('TERM_PUBLISHED', 'Reports for this term are already published.');
+    await tx.academicReport.createMany({ data: snapshots });
+  });
   for (const student of students) {
-    await sendSMS({
-      userIds: [student.userId, ...student.parentLinks.map((l) => l.parentId)], type: 'REPORT_PUBLISHED', link: '/app/reports', content: templates.reportPublished(student.user.fullName, term),
-    });
+    const message = { type: 'REPORT_PUBLISHED', content: templates.reportPublished(student.user.fullName, term) };
+    await sendSMS({ ...message, userIds: [student.userId], link: '/app/reports' });
+    await sendSMS({ ...message, userIds: student.parentLinks.map((l) => l.parentId), link: `/app/children/${student.userId}` });
   }
   await audit({ schoolId, actorId: admin.id, action: 'REPORTS_PUBLISHED', entityType: 'AcademicReport', detail: { term, students: students.length } });
   return students.length;

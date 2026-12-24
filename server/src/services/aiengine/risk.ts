@@ -36,7 +36,7 @@ export function predictRisk(history: CourseHistory): RiskAssessment | null {
 
   if (history.average !== null) add('average', history.average, 45, (75 - history.average) / 50);
   add('trend', history.trend ?? 0, 20, -(history.trend ?? 0) / 25);
-  const missedShare = history.assignmentsTotal ? history.missed.length / history.assignmentsTotal : 0;
+  const missedShare = history.assignmentsDue ? history.missed.length / history.assignmentsDue : 0;
   add('missedWork', history.missed.length, 20, missedShare * 2);
   add('progress', history.progress, 15, (100 - history.progress) / 100);
 

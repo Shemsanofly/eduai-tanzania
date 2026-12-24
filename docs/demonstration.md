@@ -9,7 +9,7 @@ and `e2e/tests/scenarios.spec.ts` plays the same four processes automatically.
 1. Sign in as `student@eduai.example`. The dashboard shows Asha's marks, progress and next work.
 2. Open **Courses**, **Mathematics**, then the tab **Quizzes and assignments**. Start *Quiz: Statistics: mean, median and
    mode*. Answer some questions wrong and hand it in.
-3. The result appears at once with the right answers. A note says that a study plan is **waiting for the teacher**.
+3. The result appears at once. If another attempt is left, the right answers stay hidden until the last one. A note says that a study plan is **waiting for the teacher**.
    Under **Study plans** it is not visible yet.
 4. In the other window sign in as `teacher@eduai.example` and open **Reviews**. Asha's plan shows the evidence behind it.
    Change the message if you like, then choose **Approve and publish**. Reject another student's plan to show that a reason

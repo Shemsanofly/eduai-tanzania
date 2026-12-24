@@ -2,7 +2,12 @@ import type { Request } from 'express';
 import { z, type ZodType } from 'zod';
 import { badRequest } from '../utils/errors.js';
 
+/** PostgreSQL cannot store the character U+0000, and no honest form sends it. */
+const hasNul = (value: unknown): boolean =>
+  typeof value === 'string' ? value.includes('\0') : typeof value === 'object' && value !== null && Object.values(value).some(hasNul);
+
 function parse<T>(schema: ZodType<T>, value: unknown): T {
+  if (hasNul(value)) throw badRequest('VALIDATION_FAILED', 'Some of the information is missing or not valid.');
   const result = schema.safeParse(value ?? {});
   if (result.success) return result.data;
   throw badRequest(

@@ -12,8 +12,8 @@ registerNotificationSubscribers();
 
 export function createApp(): Express {
   const app = express();
-  // One reverse proxy (Vite in development, nginx or similar in production) stands in front of the API.
-  app.set('trust proxy', 1);
+  // The address of the caller decides about rate limits, so it is only taken from a header when a proxy is configured.
+  app.set('trust proxy', env.TRUST_PROXY || false);
   app.use(helmet({ crossOriginResourcePolicy: { policy: 'same-site' } }));
   app.use(cors({ origin: env.CLIENT_ORIGIN.split(',').map((origin) => origin.trim()), credentials: true }));
   app.use(express.json({ limit: '1mb' }));

@@ -1,5 +1,10 @@
+import { existsSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import request from 'supertest';
 import { describe, expect, it } from 'vitest';
-import { answersFor, as, classroom, createQuiz, createStudent, RIGHT, prisma } from './helpers.js';
+import { env } from '../src/config/env.js';
+import { signAccessToken } from '../src/utils/tokens.js';
+import { answersFor, app, as, classroom, createQuiz, createStudent, prisma, RIGHT } from './helpers.js';
 import { addDays } from '../src/utils/numbers.js';
 
 const nextWeek = () => addDays(new Date(), 7).toISOString();
@@ -165,5 +170,35 @@ describe('AI drafts', () => {
     const draft = await as(teacher).post(`/courses/${course.id}/quiz-draft`, { topic: 'Photosynthesis', language: 'EN', count: 3 });
     expect([draft.status, draft.body.error.code]).toEqual([402, 'PREMIUM_REQUIRED']);
     expect(await prisma.assignment.count({ where: { courseId: course.id } })).toBe(0);
+  });
+});
+
+describe('deleting a course', () => {
+  it('is refused while it holds feedback or alerts families have read', async () => {
+    const { student, teacher, course } = await classroom();
+    await as(teacher).post('/feedback', { studentId: student.id, courseId: course.id, body: 'Well done.' }).expect(201);
+    expect((await as(teacher).del(`/courses/${course.id}`)).body.error.code).toBe('COURSE_HAS_RESULTS');
+  });
+
+  it('removes the uploaded files as well', async () => {
+    const { teacher, course } = await classroom();
+    const sent = await request(app).post(`/api/courses/${course.id}/materials`).set('Authorization', `Bearer ${signAccessToken(teacher.id)}`)
+      .field({ type: 'DOCUMENT', title: 'Notes', topic: 'Algebra' }).attach('file', Buffer.from('%PDF-1.4 test'), 'notes.pdf');
+    expect(sent.status).toBe(201);
+    const { fileUrl } = await prisma.material.findUniqueOrThrow({ where: { id: sent.body.material.id } });
+    const file = path.join(env.uploadDir, fileUrl!);
+    expect(existsSync(file)).toBe(true);
+    await as(teacher).del(`/courses/${course.id}`).expect(204);
+    expect(existsSync(file)).toBe(false);
+  });
+
+  it('answers a missing file with 404 and a bad range with 416', async () => {
+    const { teacher, course } = await classroom();
+    const material = await prisma.material.create({ data: { courseId: course.id, type: 'DOCUMENT', title: 'x', topic: 'Algebra', fileUrl: 'gone.pdf', fileName: 'gone.pdf', mimeType: 'application/pdf' } });
+    expect((await as(teacher).get(`/materials/${material.id}/file`)).status).toBe(404);
+    writeFileSync(path.join(env.uploadDir, `range-${material.id}.pdf`), '%PDF-');
+    await prisma.material.update({ where: { id: material.id }, data: { fileUrl: `range-${material.id}.pdf` } });
+    expect((await as(teacher).get(`/materials/${material.id}/file`).set('Range', 'bytes=900-')).status).toBe(416);
+    await as(teacher).del(`/materials/${material.id}`).expect(204);
   });
 });

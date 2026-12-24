@@ -144,3 +144,44 @@ describe('subscription life', () => {
     expect((await as(admin).post('/subscriptions', { planCode: plan.code, provider: 'MPESA', phone: '12345' })).status).toBe(400);
   });
 });
+
+describe('a payment that arrives after the prompt timed out', () => {
+  async function timedOut() {
+    const room = await pending();
+    await prisma.payment.update({ where: { id: room.payment.id }, data: { createdAt: addDays(new Date(), -1) } });
+    await failStalePayments();
+    expect((await state(room.subscription.id)).status).toBe('PAYMENT_FAILED');
+    return room;
+  }
+  const arrives = (reference: string, amountPaid: number) => prisma.sandboxTransaction.update({ where: { reference }, data: { state: 'PAID', amountPaid } });
+
+  it('withdraws the prompt, so it cannot be answered any more', async () => {
+    const { admin, payment } = await timedOut();
+    expect((await pin(admin, payment.reference, 'PAY')).body.error.code).toBe('PROMPT_ANSWERED');
+  });
+
+  it('still activates the subscription when the operator reports it paid', async () => {
+    const { admin, student, subscription, payment } = await timedOut();
+    await arrives(payment.reference, 150_000);
+    await callback(payment.reference, 'PAID').expect(200);
+    const after = await state(subscription.id);
+    expect(after.status).toBe('ACTIVE');
+    expect(after.payments[0]).toMatchObject({ status: 'VERIFIED', failureReason: null });
+    expect(await premium(student)).toBe(true);
+    expect((await as(admin).get('/notifications')).body.notifications[0].type).toBe('PAYMENT_RECEIPT');
+  });
+
+  it('is recorded and reported when a newer payment has already activated the subscription', async () => {
+    const { admin, subscription, payment } = await timedOut();
+    const retry = await as(admin).post(`/subscriptions/${subscription.id}/retry`, { provider: 'MPESA', phone: '0754123456' });
+    await pin(admin, retry.body.payment.reference, 'PAY').expect(200);
+    const expiry = (await state(subscription.id)).expiry;
+    await arrives(payment.reference, 150_000);
+    await Promise.all([callback(payment.reference, 'PAID'), callback(payment.reference, 'PAID')]);
+    const after = await state(subscription.id);
+    expect(after.expiry).toEqual(expiry);
+    expect(after.payments[0]).toMatchObject({ status: 'FAILED', failureReason: 'PAID_LATE', amountReceived: 150_000 });
+    const types = (await as(admin).get('/notifications')).body.notifications.map((n: { type: string }) => n.type);
+    expect(types.filter((type: string) => type === 'PAYMENT_LATE')).toHaveLength(1);
+  });
+});

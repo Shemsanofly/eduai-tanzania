@@ -19,6 +19,10 @@ export class SandboxGateway implements MobileMoneyGateway {
     return { status: status[transaction.state], amountReceived: transaction.amountPaid, gatewayRef: `SBX${transaction.id.slice(0, 8).toUpperCase()}` };
   }
 
+  async cancelRequest(reference: string): Promise<void> {
+    await prisma.sandboxTransaction.updateMany({ where: { reference, state: 'AWAITING_PIN' }, data: { state: 'DECLINED' } });
+  }
+
   /** Sequence message 51: confirmPIN(), pressed on the simulated phone. */
   async confirmPin(reference: string, outcome: PinOutcome): Promise<void> {
     const transaction = await prisma.sandboxTransaction.findUniqueOrThrow({ where: { reference } });

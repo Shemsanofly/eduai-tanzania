@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient, type UseQueryOptions } from '@tanstack/react-query';
+import axios from 'axios';
 import { useToast } from '@/contexts/ToastContext';
 import { useUser } from '@/contexts/AuthContext';
 import { api, downloadFile } from '@/services/api';
@@ -31,6 +32,8 @@ export function useAction<T = unknown>({ done, silent, onSuccess }: { done?: str
     },
     onError: (error) => {
       if (!silent) toast.failure(error);
+      // A conflict means that somebody else was faster, so the screen shows an old state.
+      if (axios.isAxiosError(error) && error.response?.status === 409) void queries.invalidateQueries();
     },
   });
 }

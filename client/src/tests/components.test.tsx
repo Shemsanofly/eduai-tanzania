@@ -1,9 +1,11 @@
 import { render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import { QuestionInput } from '@/components/Questions';
 import { RichText } from '@/components/RichText';
+import { AttemptResult } from '@/pages/student';
 
 describe('RichText', () => {
   it('shows steps as a list and bold text, and never runs markup from an answer', () => {
@@ -29,5 +31,20 @@ describe('QuestionInput', () => {
     render(<Asked type="NUMERIC" />);
     await userEvent.type(screen.getByRole('textbox', { name: /Which one/ }), '2.5');
     expect(screen.getByRole('status')).toHaveTextContent('2.5');
+  });
+});
+
+describe('AttemptResult', () => {
+  const question = { id: 'q', position: 1, type: 'NUMERIC' as const, text: '2 + 2', options: [], topic: 'Adding', marks: 1 };
+  const attempt = {
+    id: 'a', studentId: 's', attemptNumber: 1, status: 'GRADED' as const, marksAwarded: 0, marksTotal: 1, score: 0, submittedAt: '2026-05-01T08:00:00Z', teacherNote: null, answersHidden: true,
+    assignment: { id: 'w', title: 'Quiz', type: 'QUIZ', topic: 'Adding', maxAttempts: 2, dueDate: null, courseId: 'c', course: { title: 'Mathematics' } },
+    student: { regNo: '1', user: { fullName: 'Asha' } }, answers: [{ id: 'x', response: '5', correct: false, marksAwarded: 0, question }],
+  };
+  it('says why the right answers are missing and offers another try', () => {
+    render(<MemoryRouter><AttemptResult attempt={attempt} /></MemoryRouter>);
+    expect(screen.getByText(/right answers stay hidden/)).toBeInTheDocument();
+    expect(screen.queryByText(/^Right answer/)).toBeNull();
+    expect(screen.getByRole('link', { name: 'Try again' })).toHaveAttribute('href', '/app/assignments/w');
   });
 });

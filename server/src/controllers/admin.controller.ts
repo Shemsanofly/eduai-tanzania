@@ -30,6 +30,10 @@ export async function createUser(req: Request, res: Response): Promise<void> {
   const { id, schoolId } = who(req);
   res.status(201).json(await admin.createUser(id, schoolId, body(req, schemas.createUserSchema)));
 }
+export async function updateUser(req: Request, res: Response): Promise<void> {
+  const { id, schoolId } = who(req);
+  res.json({ user: await admin.updateUser(id, schoolId, idParam(req), body(req, schemas.userChangesSchema)) });
+}
 export async function setStatus(req: Request, res: Response): Promise<void> {
   const { id, schoolId } = who(req);
   res.json({ user: await admin.setUserStatus(id, schoolId, idParam(req), body(req, schemas.userStatusSchema).status) });
@@ -80,6 +84,9 @@ export async function auditTrail(req: Request, res: Response): Promise<void> {
 // ───────────── EduAI platform staff ─────────────
 export async function listSchools(req: Request, res: Response): Promise<void> {
   res.json({ schools: await admin.listSchools(query(req, schemas.searchSchema).search) });
+}
+export async function resetAsOperator(req: Request, res: Response): Promise<void> {
+  res.json({ temporaryPassword: await admin.resetPasswordAsOperator(currentUser(req).id, body(req, schemas.operatorResetSchema).email) });
 }
 export async function setSchoolStatus(req: Request, res: Response): Promise<void> {
   res.json({ school: await admin.setSchoolStatus(currentUser(req), idParam(req), body(req, schemas.schoolStatusSchema).status) });

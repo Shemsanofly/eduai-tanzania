@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PASSWORD, anonymous, as, classroom, createAdmin, createParent, createSchool, createStudent, prisma } from './helpers.js';
+import { PASSWORD, anonymous, answersFor, as, classroom, createAdmin, createParent, createQuiz, createSchool, createStudent, link, prisma, RIGHT } from './helpers.js';
 
 describe('user management', () => {
   it('creates a user with a temporary password that works', async () => {
@@ -34,6 +34,66 @@ describe('user management', () => {
     expect((await as(teacher).get('/admin/users')).status).toBe(200);
     const log = await as(admin).get('/admin/audit');
     expect(log.body.entries.map((e: { action: string }) => e.action)).toContain('USER_ROLE_CHANGED');
+  });
+
+  it('corrects a student\'s name, form and registration number', async () => {
+    const { admin, school, student, teacher } = await classroom();
+    const other = await createStudent(school.id);
+    const change = (body: object) => as(admin).patch(`/admin/users/${student.id}`, body);
+    await change({ fullName: 'Asha J. Mushi', form: 3, regNo: 's77/1' }).expect(200);
+    expect(await prisma.student.findUniqueOrThrow({ where: { userId: student.id }, include: { user: true } })).toMatchObject({ form: 3, regNo: 'S77/1', user: { fullName: 'Asha J. Mushi' } });
+    expect((await change({ regNo: other.student!.regNo })).body.error.code).toBe('REG_NO_IN_USE');
+    expect((await as(admin).patch(`/admin/users/${teacher.id}`, { form: 3 })).status).toBe(400);
+    const elsewhere = await classroom();
+    expect((await as(elsewhere.admin).patch(`/admin/users/${student.id}`, { fullName: 'No' })).status).toBe(404);
+  });
+
+  it('resets the password of a parent only when every child is in this school', async () => {
+    const { admin, student } = await classroom();
+    const elsewhere = await classroom();
+    const parent = await createParent();
+    const reset = () => as(admin).post(`/admin/users/${parent.id}/reset-password`);
+    expect((await reset()).status).toBe(404);
+    await link(parent.id, student.id);
+    const done = await reset();
+    expect((await anonymous.post('/api/auth/login').send({ email: parent.email, password: done.body.temporaryPassword })).status).toBe(200);
+    expect((await as(admin).patch(`/admin/users/${parent.id}/status`, { status: 'SUSPENDED' })).status).toBe(404);
+    await link(parent.id, elsewhere.student.id);
+    expect((await reset()).body.error.code).toBe('PARENT_SHARED');
+  });
+
+  it('takes the operator rights away with the administrator role, and protects operators from others', async () => {
+    const school = await createSchool();
+    const [operator, second, plain] = await Promise.all([createAdmin(school.id, true), createAdmin(school.id, true), createAdmin(school.id)]);
+    for (const call of [as(plain).post(`/admin/users/${operator.id}/reset-password`), as(plain).patch(`/admin/users/${operator.id}/status`, { status: 'SUSPENDED' })]) {
+      expect((await call).body.error.code).toBe('OPERATOR_ACCOUNT');
+    }
+    await as(second).patch(`/admin/users/${operator.id}/role`, { role: 'TEACHER' }).expect(200);
+    expect((await as(operator).get('/platform/schools')).status).toBe(403);
+    await as(plain).patch(`/admin/users/${operator.id}/role`, { role: 'SCHOOL_ADMIN' }).expect(200);
+    expect((await as(operator).get('/platform/schools')).status).toBe(403);
+  });
+
+  it('lets EduAI staff reset an administrator or parent, never a student or teacher', async () => {
+    const operator = await createAdmin((await createSchool()).id, true);
+    const { admin, student } = await classroom();
+    const reset = (email: string, who = operator) => as(who).post('/platform/reset-password', { email });
+    const done = await reset(admin.email);
+    expect((await anonymous.post('/api/auth/login').send({ email: admin.email, password: done.body.temporaryPassword })).status).toBe(200);
+    expect((await reset(student.email)).status).toBe(404);
+    expect((await reset(student.email, admin)).status).toBe(403);
+  });
+
+  it('counts everyone who was active on a day in Tanzania, not only sign-ins', async () => {
+    const { admin, student, course } = await classroom();
+    const quiz = await createQuiz(course.id);
+    await as(student).post(`/assignments/${quiz.id}/attempts`, answersFor(quiz, RIGHT)).expect(201);
+    // 23:30 UTC is already half past two the next morning in Dodoma.
+    const night = new Date(); night.setUTCDate(night.getUTCDate() - 3); night.setUTCHours(23, 30, 0, 0);
+    await prisma.quizAttempt.updateMany({ where: { studentId: student.id }, data: { submittedAt: night } });
+    const usage = (await as(admin).get('/admin/usage')).body as { day: string; activeUsers: number; submissions: number }[];
+    const next = new Date(night.getTime() + 3_600_000 * 3).toISOString().slice(0, 10);
+    expect(usage.find((d) => d.day === next)).toMatchObject({ submissions: 1, activeUsers: 1 });
   });
 });
 

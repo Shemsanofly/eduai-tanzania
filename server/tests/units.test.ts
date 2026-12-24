@@ -1,4 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { topicMastery } from '../src/persistence/performance.repository.js';
+import { generateQuiz } from '../src/services/aiengine/generation.service.js';
+import { aiProvider } from '../src/services/aiengine/providers/index.js';
 import { buildPathway } from '../src/services/aiengine/pathway.js';
 import { findTopic, knowledge } from '../src/services/aiengine/knowledge/index.js';
 import { DemoProvider } from '../src/services/aiengine/providers/demo.provider.js';
@@ -70,5 +73,27 @@ describe('study plan', () => {
     expect(plan({})).toContain('Well done, Gift');
     expect(plan({ missed: [{ id: '1', title: 'Quiz', dueDate: new Date() }] })).not.toContain('Well done');
     expect(plan({ trend: -20 })).not.toContain('Well done');
+  });
+});
+
+describe('topics', () => {
+  it('counts one topic written in two ways once', () => {
+    const answer = (topic: string, marksAwarded: number) => ({ marksAwarded, question: { topic, marks: 1 } });
+    expect(topicMastery(['Algebra'], [{ submittedAt: new Date(), answers: [answer('algebra ', 1), answer('Algebra', 0)] }])).toEqual([{ topic: 'Algebra', answered: 2, mastery: 50 }]);
+  });
+});
+
+describe('quiz drafts from a live model', () => {
+  const good = { type: 'NUMERIC' as const, text: '2 + 2', options: [], answerKey: '4', explanation: '' };
+  const request = { topic: 'Adding', subject: 'Mathematics', form: 1, language: 'EN' as const, count: 2 };
+  afterEach(() => vi.restoreAllMocks());
+
+  it('leaves out questions that could not be graded', async () => {
+    vi.spyOn(aiProvider(), 'quiz').mockResolvedValue([good, { ...good, type: 'MULTIPLE_CHOICE', options: ['1', '2'], answerKey: '7' }]);
+    expect((await generateQuiz(request)).questions.map((q) => q.answerKey)).toEqual(['4']);
+  });
+  it('says the service is unavailable when nothing usable came back', async () => {
+    vi.spyOn(aiProvider(), 'quiz').mockResolvedValue([{ ...good, answerKey: 'four' }]);
+    await expect(generateQuiz(request)).rejects.toMatchObject({ code: 'AI_UNAVAILABLE' });
   });
 });

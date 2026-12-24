@@ -22,4 +22,6 @@ export interface MobileMoneyGateway {
   readonly simulated: boolean;
   requestPayment(details: PaymentRequestDetails): Promise<void>;
   verifyTransaction(reference: string): Promise<TransactionResult>;
+  /** Withdraws a prompt nobody answered. A payment that still arrives later is found by `verifyTransaction`. */
+  cancelRequest(reference: string): Promise<void>;
 }

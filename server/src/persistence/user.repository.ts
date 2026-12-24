@@ -23,6 +23,7 @@ export async function findActiveUser(userId: string): Promise<AuthUser | null> {
   if (!user || user.status !== 'ACTIVE' || user.school?.status === 'SUSPENDED') return null;
   return {
     id: user.id, role: user.role, fullName: user.fullName, language: user.language, schoolId: user.schoolId,
-    platformOperator: user.schoolAdmin?.platformOperator ?? false,
+    // The administrator record outlives a change of role, so the role is checked as well.
+    platformOperator: user.role === 'SCHOOL_ADMIN' && (user.schoolAdmin?.platformOperator ?? false),
   };
 }

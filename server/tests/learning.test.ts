@@ -10,7 +10,6 @@ describe('taking a quiz', () => {
     expect(response.status).toBe(201);
     expect(response.body.attempt).toMatchObject({ status: 'GRADED', score: 75, marksAwarded: 3, marksTotal: 4 });
     expect(response.body.attempt.answers.map((a: { correct: boolean }) => a.correct)).toEqual([true, false, true, true]);
-    expect(response.body.attempt.answers[1].question.answerKey).toBe('0');
     const record = await prisma.performanceRecord.findUniqueOrThrow({ where: { studentId_courseId: { studentId: student.id, courseId: course.id } } });
     expect(record.average).toBe(75);
     expect(record.riskLevel).not.toBe('NOT_ASSESSED');
@@ -71,6 +70,32 @@ describe('taking a quiz', () => {
     const other = await createStudent(school.id);
     expect((await as(other).get(`/attempts/${sent.body.attempt.id}`)).status).toBe(404);
   });
+
+  it('keeps the right answers back while the student can still try again', async () => {
+    const { student, teacher, course } = await classroom();
+    const quiz = await createQuiz(course.id, { maxAttempts: 2 });
+    const first = await as(student).post(`/assignments/${quiz.id}/attempts`, answersFor(quiz, ['0', '2', '9', 'false']));
+    expect(first.body.attempt.answersHidden).toBe(true);
+    const id = first.body.attempt.id;
+    for (const body of [first.body, (await as(student).get(`/attempts/${id}`)).body]) expect(JSON.stringify(body)).not.toMatch(/answerKey|explanation/);
+    const practise = () => as(student).post('/learning/practice/check', { answers: [{ questionId: quiz.questions[0]!.id, response: '0' }] });
+    expect((await practise()).status).toBe(403);
+    expect((await as(student).get(`/learning/practice?courseId=${course.id}&topic=Algebra`)).body.questions).toEqual([]);
+    expect((await as(teacher).get(`/attempts/${id}`)).body.attempt.answers[1].question.answerKey).toBe('0');
+
+    const last = await as(student).post(`/assignments/${quiz.id}/attempts`, answersFor(quiz, RIGHT));
+    expect(last.body.attempt).toMatchObject({ answersHidden: false });
+    expect(last.body.attempt.answers[1].question.answerKey).toBe('0');
+    expect((await practise()).status).toBe(200);
+  });
+
+  it('shows the right answers once the due date has passed', async () => {
+    const { student, course } = await classroom();
+    const quiz = await createQuiz(course.id, { maxAttempts: 3 });
+    const sent = await as(student).post(`/assignments/${quiz.id}/attempts`, answersFor(quiz, []));
+    await prisma.assignment.update({ where: { id: quiz.id }, data: { dueDate: addDays(new Date(), -1) } });
+    expect((await as(student).get(`/attempts/${sent.body.attempt.id}`)).body.attempt.answers[0].question.answerKey).toBe('1');
+  });
 });
 
 describe('progress and history', () => {
@@ -93,7 +118,7 @@ describe('progress and history', () => {
 
   it('offers practice only from questions the student has already answered', async () => {
     const { student, course } = await classroom();
-    const quiz = await createQuiz(course.id);
+    const quiz = await createQuiz(course.id, { maxAttempts: 1 });
     const url = `/learning/practice?courseId=${course.id}&topic=Algebra`;
     expect((await as(student).get(url)).body.questions).toHaveLength(0);
     await as(student).post(`/assignments/${quiz.id}/attempts`, answersFor(quiz, RIGHT));
@@ -104,5 +129,33 @@ describe('progress and history', () => {
     expect(check.body.results[0]).toMatchObject({ correct: true, answerKey: '1' });
     const unseen = await createQuiz(course.id);
     expect((await as(student).post('/learning/practice/check', { answers: [{ questionId: unseen.questions[0]!.id, response: '1' }] })).status).toBe(403);
+  });
+});
+
+describe('a student who joins late', () => {
+  it('is not measured against work that closed before they came', async () => {
+    const { school, course } = await classroom();
+    const old = await createQuiz(course.id, { dueDate: addDays(new Date(), -10) });
+    const open = await createQuiz(course.id);
+    const late = await createStudent(school.id);
+    await as(late).post(`/courses/${course.id}/enroll`).expect(201);
+    await as(late).post(`/assignments/${open.id}/attempts`, answersFor(open, RIGHT)).expect(201);
+    const [entry] = (await as(late).get('/learning/performance')).body.courses;
+    expect(entry).toMatchObject({ assignmentsTotal: 1, assignmentsDone: 1, progress: 100, missed: [] });
+    expect(old.id).toBeTruthy();
+  });
+
+  it('is not listed as needing attention after leaving the course', async () => {
+    const { student, teacher, course } = await classroom();
+    await createQuiz(course.id, { dueDate: addDays(new Date(), 1) });
+    await prisma.enrollment.updateMany({ where: { studentId: student.id }, data: { createdAt: addDays(new Date(), -20) } });
+    await prisma.assignment.updateMany({ where: { courseId: course.id }, data: { dueDate: addDays(new Date(), -1) } });
+    await as(teacher).post('/alerts/scan').expect(200);
+    const before = (await as(teacher).get('/learning/dashboard')).body;
+    expect(before.needsAttention[0]).toMatchObject({ studentId: student.id, average: null });
+    await as(student).del(`/courses/${course.id}/enroll`).expect(204);
+    const after = (await as(teacher).get('/learning/dashboard')).body;
+    expect(after.needsAttention).toEqual([]);
+    expect(after.stats.pendingAlerts).toBe(0);
   });
 });

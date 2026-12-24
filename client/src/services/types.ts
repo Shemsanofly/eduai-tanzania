@@ -87,7 +87,7 @@ export interface Question {
   options: string[];
   topic: string;
   marks: number;
-  /** Absent for students until they have submitted. */
+  /** Absent for students while they can still hand in the work. */
   answerKey?: string;
   explanation?: string;
 }
@@ -108,9 +108,11 @@ export interface Attempt {
   score: number | null;
   submittedAt: string;
   teacherNote: string | null;
+  /** True while the student can try again. The right answers and explanations are then left out. */
+  answersHidden: boolean;
   assignment: { id: string; title: string; type: string; topic: string; maxAttempts: number; dueDate: string | null; courseId: string; course: { title: string } };
   student: { regNo: string; user: { fullName: string } };
-  answers: { id: string; response: string; correct: boolean | null; marksAwarded: number | null; question: Required<Question> }[];
+  answers: { id: string; response: string; correct: boolean | null; marksAwarded: number | null; question: Question }[];
 }
 export interface Submission {
   id: string;
@@ -172,6 +174,7 @@ export interface Recommendation {
   publishedAt: string | null;
   expiresAt: string | null;
   createdAt: string;
+  updatedAt: string;
   course: { id: string; title: string };
   activities: Activity[];
   approvedBy?: string | null;

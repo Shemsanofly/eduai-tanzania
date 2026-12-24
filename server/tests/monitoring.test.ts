@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { addDays } from '../src/utils/numbers.js';
-import { answersFor, as, classroom, createParent, createQuiz, link, prisma, RIGHT } from './helpers.js';
+import { answersFor, as, classroom, createAdmin, createParent, createQuiz, link, prisma, RIGHT } from './helpers.js';
 
 async function family(options = {}) {
   const room = await classroom(options);
@@ -145,6 +145,10 @@ describe('feedback and published reports', () => {
     const reports = await as(parent).get(`/monitoring/students/${student.id}/term-reports`);
     expect(reports.body.reports[0].data.overall.average).toBe(100);
     expect((await as(admin).post('/reports/term', { term: 'Term 1, 2026' })).status).toBe(409);
+    // The risk level is the engine's opinion, so it must not reach families through the back door.
+    expect(reports.body.reports[0].data.courses[0].riskLevel).toBe('NOT_ASSESSED');
+    const links = await prisma.notification.findMany({ where: { type: 'REPORT_PUBLISHED', userId: { in: [parent.id, student.id] } } });
+    expect(Object.fromEntries(links.map((n) => [n.userId, n.link]))).toEqual({ [parent.id]: `/app/children/${student.id}`, [student.id]: '/app/reports' });
   });
 
   it('gives administrators a school report', async () => {
@@ -154,6 +158,14 @@ describe('feedback and published reports', () => {
     expect((await as(admin).get('/reports/school.csv')).headers['content-type']).toMatch(/csv/);
     expect((await as(admin).get('/reports/school.pdf')).headers['content-type']).toMatch(/pdf/);
     expect((await as(teacher).get('/reports/school')).status).toBe(403);
+  });
+
+  it('publishes a term once, even when two administrators press the button together', async () => {
+    const { admin, school } = await family();
+    const second = await createAdmin(school.id);
+    const answers = await Promise.all([admin, second].map((who) => as(who).post('/reports/term', { term: 'Term 2, 2026' })));
+    expect(answers.map((a) => a.status).sort()).toEqual([201, 409]);
+    expect(answers.find((a) => a.status === 409)!.body.error.code).toBe('TERM_PUBLISHED');
   });
 });
 

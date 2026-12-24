@@ -1,11 +1,12 @@
 import type { Prisma } from '../../generated/prisma/client.js';
 import { checkAssignment, isEnrolled } from '../../persistence/access.repository.js';
-import { getLearningHistory } from '../../persistence/performance.repository.js';
+import { getLearningHistory, topicKey } from '../../persistence/performance.repository.js';
 import { isUniqueViolation, prisma } from '../../persistence/prisma.js';
 import type { AuthUser } from '../../persistence/user.repository.js';
 import { audit } from '../../utils/audit.js';
 import { badRequest, conflict, forbidden, notFound } from '../../utils/errors.js';
 import { mean, round1 } from '../../utils/numbers.js';
+import { removeStoredFile } from '../../utils/stored-files.js';
 import type { CourseInput } from '../../validators/course.validators.js';
 
 const notAssigned = () => forbidden('COURSE_NOT_ASSIGNED', 'This course is assigned to another teacher.');
@@ -109,13 +110,16 @@ export async function updateCourse(user: AuthUser, courseId: string, changes: Pr
   return present(course);
 }
 
-/** Results are part of a student's record, so a course that has any can be closed but not deleted. */
+/** Results, feedback and alerts that families have read are part of a student's record, so a course that has any can be closed but not deleted. */
 export async function deleteCourse(user: AuthUser, courseId: string): Promise<void> {
   const course = await manageCourse(user, courseId);
-  if (await prisma.quizAttempt.count({ where: { assignment: { courseId } } })) {
-    throw conflict('COURSE_HAS_RESULTS', 'This course holds student results. Close it instead of deleting it.');
-  }
+  const records = await Promise.all([
+    prisma.quizAttempt.count({ where: { assignment: { courseId } } }), prisma.feedback.count({ where: { courseId } }), prisma.alert.count({ where: { courseId, status: 'SENT' } }),
+  ]);
+  if (records.some(Boolean)) throw conflict('COURSE_HAS_RESULTS', 'This course holds student results, feedback or alerts. Close it instead of deleting it.');
+  const files = await prisma.material.findMany({ where: { courseId, type: { in: ['DOCUMENT', 'VIDEO'] } }, select: { fileUrl: true } });
   await prisma.course.delete({ where: { id: courseId } });
+  await Promise.all(files.map((file) => removeStoredFile(file.fileUrl)));
   await audit({ schoolId: user.schoolId, actorId: user.id, action: 'COURSE_DELETED', entityType: 'Course', entityId: courseId, detail: { title: course.title } });
 }
 
@@ -139,7 +143,11 @@ export async function leaveCourse(user: AuthUser, courseId: string): Promise<voi
   if (await prisma.quizAttempt.count({ where: { studentId: user.id, assignment: { courseId } } })) {
     throw conflict('COURSE_HAS_RESULTS', 'You already have results in this course. Ask your teacher if you need to leave it.');
   }
-  await prisma.enrollment.deleteMany({ where: { studentId: user.id, courseId } });
+  // Without results there is nothing to keep, and the teacher must not be asked about someone who is gone.
+  const theirs = { studentId: user.id, courseId };
+  await prisma.$transaction([
+    prisma.enrollment.deleteMany({ where: theirs }), prisma.performanceRecord.deleteMany({ where: theirs }), prisma.alert.deleteMany({ where: { ...theirs, status: 'PENDING' } }),
+  ]);
 }
 
 /** Everything one course page needs, shaped for the reader. */
@@ -214,7 +222,7 @@ export async function courseAnalytics(user: AuthUser, courseId: string) {
     }),
   ]);
   const averages = students.flatMap((s) => (s.average === null ? [] : [s.average]));
-  const topics = Map.groupBy(answers, (a) => a.question.topic);
+  const topics = Map.groupBy(answers, (a) => topicKey(a.question.topic));
   return {
     students: students.length, average: averages.length ? round1(mean(averages)) : null, atRisk: students.filter((s) => s.riskLevel === 'HIGH').length,
     distribution: BANDS.map(([from, to]) => ({ band: `${from}-${to}`, students: averages.filter((a) => Math.floor(a) >= from && Math.floor(a) <= to).length })),
@@ -222,8 +230,8 @@ export async function courseAnalytics(user: AuthUser, courseId: string) {
       const best = [...Map.groupBy(a.attempts, (x) => x.studentId).values()].map((list) => Math.max(...list.map((x) => x.score ?? 0)));
       return { id: a.id, title: a.title, average: best.length ? round1(mean(best)) : null, submitted: best.length };
     }),
-    topics: [...topics].map(([topic, list]) => ({
-      topic, mastery: Math.round((list.reduce((sum, a) => sum + a.marksAwarded!, 0) / list.reduce((sum, a) => sum + a.question.marks, 0)) * 100), answers: list.length,
+    topics: [...topics.values()].map((list) => ({
+      topic: list[0]!.question.topic.trim(), mastery: Math.round((list.reduce((sum, a) => sum + a.marksAwarded!, 0) / list.reduce((sum, a) => sum + a.question.marks, 0)) * 100), answers: list.length,
     })).sort((a, b) => a.mastery - b.mastery),
   };
 }

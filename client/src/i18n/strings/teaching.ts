@@ -137,6 +137,8 @@ export const teaching = {
   'reviews.planText': ['Message to the student', 'Ujumbe kwa mwanafunzi'],
   'reviews.steps': ['Steps in the plan', 'Hatua za mpango'],
   'reviews.approvePlan': ['Approve and publish', 'Idhinisha na uchapishe'],
+  'reviews.changed': ['New results have changed this study plan.', 'Matokeo mapya yamebadilisha mpango huu.'],
+  'reviews.showNew': ['Show the new version', 'Onyesha toleo jipya'],
   'reviews.approveAlert': ['Approve and send', 'Idhinisha na utume'],
   'reviews.reject': ['Reject', 'Kataa'],
   'reviews.rejectTitle': ['Reject this suggestion', 'Kataa pendekezo hili'],

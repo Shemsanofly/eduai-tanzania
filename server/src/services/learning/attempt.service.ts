@@ -10,12 +10,26 @@ import type { SubmittedAnswer } from '../../validators/learning.validators.js';
 import { analysePerformance, detectRisk } from '../aiengine/analysis.service.js';
 import { checkAnswer, percentage } from './grading.js';
 
-/** The full result, including the right answers. Only ever sent after submission. */
+/** The full result, including the right answers. Everything sent to a reader goes through `shownTo` first. */
 const attemptDetail = {
   assignment: { select: { id: true, title: true, type: true, topic: true, maxAttempts: true, dueDate: true, courseId: true, course: { select: { title: true, teacherId: true } } } },
   student: { select: { regNo: true, user: { select: { fullName: true } } } },
   answers: { include: { question: true }, orderBy: { question: { position: 'asc' } } },
 } satisfies Prisma.QuizAttemptInclude;
+
+/** While a student can still hand in this work again, the right answers and explanations would give it away. */
+export async function mayTryAgain(studentId: string, assignment: { id: string; maxAttempts: number; dueDate: Date | null }): Promise<boolean> {
+  if (assignment.dueDate && assignment.dueDate < new Date()) return false;
+  return (await prisma.quizAttempt.count({ where: { studentId, assignmentId: assignment.id } })) < assignment.maxAttempts;
+}
+
+type AttemptDetail = Prisma.QuizAttemptGetPayload<{ include: typeof attemptDetail }>;
+async function shownTo(user: AuthUser, attempt: AttemptDetail) {
+  const answersHidden = user.role === 'STUDENT' && (await mayTryAgain(user.id, attempt.assignment));
+  if (!answersHidden) return { ...attempt, answersHidden };
+  const answers = attempt.answers.map(({ question: { answerKey: _key, explanation: _explanation, ...question }, ...answer }) => ({ ...answer, question }));
+  return { ...attempt, answers, answersHidden };
+}
 
 /** Sequence messages 5 to 8: submitAttempt, autoGrade, saveResult, analysePerformance. */
 export async function submitAttempt(user: AuthUser, assignmentId: string, submitted: SubmittedAnswer[]) {
@@ -33,7 +47,7 @@ export async function submitAttempt(user: AuthUser, assignmentId: string, submit
   await updatePerformanceRecord(user.id, assignment.courseId);
   if (!result.complete) await publish('attempt.awaitingMarking', { attemptId });
   const recommendation = await analyse(user.id, user.schoolId!, assignment.courseId, result.complete);
-  return { attempt: await prisma.quizAttempt.findUniqueOrThrow({ where: { id: attemptId }, include: attemptDetail }), recommendation };
+  return { attempt: await shownTo(user, await prisma.quizAttempt.findUniqueOrThrow({ where: { id: attemptId }, include: attemptDetail })), recommendation };
 }
 
 /** QuizAttempt.autoGrade(). Unanswered questions are stored as empty and earn nothing. */
@@ -86,7 +100,7 @@ export async function getAttempt(user: AuthUser, id: string) {
   const attempt = await prisma.quizAttempt.findFirst({ where: { id, student: { schoolId: user.schoolId! } }, include: attemptDetail });
   const allowed = attempt && (attempt.studentId === user.id || attempt.assignment.course.teacherId === user.id || user.role === 'SCHOOL_ADMIN');
   if (!allowed) throw notFound('The result');
-  return attempt;
+  return shownTo(user, attempt);
 }
 
 export async function markAttempt(user: AuthUser, id: string, marks: { answerId: string; marksAwarded: number }[], note: string) {
@@ -113,5 +127,5 @@ export async function markAttempt(user: AuthUser, id: string, marks: { answerId:
   await audit({ schoolId: user.schoolId, actorId: user.id, action: 'WORK_MARKED', entityType: 'QuizAttempt', entityId: id });
   await publish('attempt.marked', { attemptId: id });
   await analyse(attempt.studentId, user.schoolId!, attempt.assignment.courseId, true);
-  return prisma.quizAttempt.findUniqueOrThrow({ where: { id }, include: attemptDetail });
+  return shownTo(user, await prisma.quizAttempt.findUniqueOrThrow({ where: { id }, include: attemptDetail }));
 }

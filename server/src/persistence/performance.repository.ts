@@ -23,6 +23,8 @@ export interface CourseHistory {
   assignmentsDone: number;
   /** Past the due date with nothing handed in. */
   missed: { id: string; title: string; dueDate: Date }[];
+  /** Work past its due date, handed in or not. */
+  assignmentsDue: number;
   materialsTotal: number;
   materialsDone: number;
   progress: number;
@@ -62,9 +64,12 @@ export async function getLearningHistory(studentId: string, courseId?: string): 
     },
   });
 
-  return enrollments.map(({ course, createdAt: enrolledAt }) => {
+  return enrollments.map(({ course: { assignments, ...course }, createdAt: enrolledAt }) => {
     const now = new Date();
-    const results = course.assignments
+    // Work that closed before the student joined was never theirs to do.
+    const work = assignments.filter((a) => a.attempts.length > 0 || !a.dueDate || a.dueDate > enrolledAt);
+    const due = work.filter((a) => a.dueDate && a.dueDate < now);
+    const results = work
       .flatMap((assignment) => {
         const graded = assignment.attempts.filter((a) => a.status === ('GRADED' satisfies AttemptStatus) && a.score !== null);
         if (!graded.length) return [];
@@ -73,20 +78,17 @@ export async function getLearningHistory(studentId: string, courseId?: string): 
       })
       .sort((a, b) => a.at.getTime() - b.at.getTime());
 
-    const assignmentsDone = course.assignments.filter((a) => a.attempts.length > 0).length;
+    const assignmentsDone = work.filter((a) => a.attempts.length > 0).length;
     const materialsDone = course.materials.filter((m) => m.progress[0]?.completedAt).length;
-    const total = course.assignments.length + course.materials.length;
+    const total = work.length + course.materials.length;
     return {
       courseId: course.id, title: course.title, subject: course.subject,
-      topics: topicMastery(course.topics, course.assignments.flatMap((a) => a.attempts)),
+      topics: topicMastery(course.topics, work.flatMap((a) => a.attempts)),
       results,
       average: results.length ? round1(mean(results.map((r) => r.score))) : null,
       trend: trendOf(results.map((r) => r.score)),
-      assignmentsTotal: course.assignments.length, assignmentsDone,
-      missed: course.assignments
-        // Work that closed before the student joined was never theirs to do.
-        .filter((a) => a.dueDate && a.dueDate < now && a.dueDate > enrolledAt && a.attempts.length === 0)
-        .map((a) => ({ id: a.id, title: a.title, dueDate: a.dueDate! })),
+      assignmentsTotal: work.length, assignmentsDone, assignmentsDue: due.length,
+      missed: due.filter((a) => a.attempts.length === 0).map((a) => ({ id: a.id, title: a.title, dueDate: a.dueDate! })),
       materialsTotal: course.materials.length, materialsDone,
       progress: total ? Math.round(((assignmentsDone + materialsDone) / total) * 100) : 0,
     };
@@ -106,25 +108,32 @@ interface AnsweredAttempt {
   answers: { marksAwarded: number | null; question: { topic: string; marks: number } }[];
 }
 
+/** Teachers write one topic in several ways. "algebra " and "Algebra" are the same topic. */
+export const topicKey = (topic: string) => topic.trim().toLowerCase();
+
 export function topicMastery(courseTopics: string[], attempts: AnsweredAttempt[]): TopicMastery[] {
-  const totals = new Map<string, { earned: number; possible: number; answered: number; rank: number }>();
-  for (const topic of courseTopics) totals.set(topic, { earned: 0, possible: 0, answered: 0, rank: 0 });
+  const totals = new Map<string, { topic: string; earned: number; possible: number; answered: number; rank: number }>();
+  const entryFor = (topic: string) => {
+    const key = topicKey(topic);
+    if (!totals.has(key)) totals.set(key, { topic, earned: 0, possible: 0, answered: 0, rank: 0 });
+    return totals.get(key)!;
+  };
+  courseTopics.forEach(entryFor);
   const newestFirst = [...attempts].sort((a, b) => b.submittedAt.getTime() - a.submittedAt.getTime());
   for (const attempt of newestFirst) {
-    const seen = new Set<string>();
+    const seen = new Set<ReturnType<typeof entryFor>>();
     for (const { marksAwarded, question } of attempt.answers) {
       if (marksAwarded === null) continue;
-      const entry = totals.get(question.topic) ?? { earned: 0, possible: 0, answered: 0, rank: 0 };
+      const entry = entryFor(question.topic);
       const weight = RECENCY ** entry.rank;
       entry.earned += marksAwarded * weight;
       entry.possible += question.marks * weight;
       entry.answered += 1;
-      totals.set(question.topic, entry);
-      seen.add(question.topic);
+      seen.add(entry);
     }
-    for (const topic of seen) totals.get(topic)!.rank += 1;
+    for (const entry of seen) entry.rank += 1;
   }
-  return [...totals].map(([topic, { earned, possible, answered }]) => ({
+  return [...totals.values()].map(({ topic, earned, possible, answered }) => ({
     topic, answered, mastery: possible ? Math.round(clamp((earned / possible) * 100, 0, 100)) : null,
   }));
 }

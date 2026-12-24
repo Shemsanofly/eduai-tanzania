@@ -2,10 +2,10 @@ import type { Prisma } from '../../generated/prisma/client.js';
 import { prisma } from '../../persistence/prisma.js';
 import { audit } from '../../utils/audit.js';
 import { randomCode } from '../../utils/codes.js';
-import { conflict, notFound } from '../../utils/errors.js';
+import { badRequest, conflict, forbidden, notFound } from '../../utils/errors.js';
 import { publish } from '../../utils/events.js';
 import { DAY_MS } from '../../utils/numbers.js';
-import type { CreateUser, ListUsers } from '../../validators/user.validators.js';
+import type { CreateUser, ListUsers, UserChanges } from '../../validators/user.validators.js';
 import { creatingAccount, hashPassword } from './auth.service.js';
 import { endAllSessions } from './session.service.js';
 
@@ -67,9 +67,28 @@ export async function createUser(adminId: string, schoolId: string, input: Creat
 
 /** Only accounts that belong to the school. A linked parent belongs to no school, so an administrator cannot change them. */
 async function ownUser(adminId: string, schoolId: string, userId: string) {
-  const user = await prisma.user.findFirst({ where: { id: userId, schoolId } });
+  const user = await prisma.user.findFirst({ where: { id: userId, schoolId }, include: { schoolAdmin: true } });
   if (!user) throw notFound('The user');
   if (user.id === adminId) throw conflict('OWN_ACCOUNT', 'You cannot change your own access. Ask another administrator.');
+  if (user.role === 'SCHOOL_ADMIN' && user.schoolAdmin?.platformOperator && !(await isOperator(adminId))) {
+    throw forbidden('OPERATOR_ACCOUNT', 'Only EduAI platform staff can change this account.');
+  }
+  return user;
+}
+const isOperator = async (userId: string) => (await prisma.schoolAdmin.count({ where: { userId, platformOperator: true, user: { role: 'SCHOOL_ADMIN' } } })) > 0;
+
+/** Corrects what was typed wrong at registration, or moves a student up a form. */
+export async function updateUser(adminId: string, schoolId: string, userId: string, { fullName, form, regNo }: UserChanges) {
+  const before = await prisma.user.findFirst({ where: { id: userId, schoolId }, include: { student: true } });
+  if (!before) throw notFound('The user');
+  if (userId !== adminId) await ownUser(adminId, schoolId, userId);
+  if (!before.student && (form !== undefined || regNo !== undefined)) throw badRequest('VALIDATION_FAILED', 'Only students have a form and a registration number.');
+  const user = await creatingAccount(() =>
+    prisma.user.update({
+      where: { id: userId }, data: { fullName, ...(before.student ? { student: { update: { form, regNo } } } : {}) },
+      select: { id: true, fullName: true, student: { select: { form: true, regNo: true } } },
+    }));
+  await audit({ schoolId, actorId: adminId, action: 'USER_UPDATED', entityType: 'User', entityId: userId, detail: { from: { fullName: before.fullName, form: before.student?.form, regNo: before.student?.regNo } } });
   return user;
 }
 
@@ -94,7 +113,7 @@ export async function setUserRole(adminId: string, schoolId: string, userId: str
     data: {
       role,
       ...(role === 'TEACHER'
-        ? { teacher: { connectOrCreate: { where: { userId }, create: {} } } }
+        ? { teacher: { connectOrCreate: { where: { userId }, create: {} } }, ...(before.schoolAdmin ? { schoolAdmin: { update: { platformOperator: false } } } : {}) }
         : { schoolAdmin: { connectOrCreate: { where: { userId }, create: { position: 'Administrator' } } } }),
     },
     select: { id: true, fullName: true, role: true },
@@ -103,12 +122,30 @@ export async function setUserRole(adminId: string, schoolId: string, userId: str
   return user;
 }
 
+/** For the school's own accounts, and for parents whose children are all in this school. */
 export async function resetPassword(adminId: string, schoolId: string, userId: string): Promise<string> {
-  await ownUser(adminId, schoolId, userId);
+  const links = await prisma.parentStudentLink.findMany({ where: { parentId: userId }, select: { student: { select: { schoolId: true } } } });
+  if (!links.some((link) => link.student.schoolId === schoolId)) await ownUser(adminId, schoolId, userId);
+  // Whoever sets the password can sign in, and must not see a child of another school that way.
+  else if (links.some((link) => link.student.schoolId !== schoolId)) {
+    throw conflict('PARENT_SHARED', 'This parent also has a child in another school. Ask EduAI support to reset the password.');
+  }
+  return newPassword(adminId, schoolId, userId);
+}
+
+/** EduAI support helps the people no school administrator can: the only administrator of a school, and parents. */
+export async function resetPasswordAsOperator(operatorId: string, email: string): Promise<string> {
+  const user = await prisma.user.findFirst({ where: { email, role: { in: ['SCHOOL_ADMIN', 'PARENT'] } } });
+  if (!user) throw notFound('The account');
+  if (user.id === operatorId) throw conflict('OWN_ACCOUNT', 'Change your own password under Profile.');
+  return newPassword(operatorId, user.schoolId, user.id);
+}
+
+async function newPassword(actorId: string, schoolId: string | null, userId: string): Promise<string> {
   const temporaryPassword = `${randomCode(4)}-${randomCode(4)}-${randomCode(4)}`;
   await prisma.user.update({ where: { id: userId }, data: { passwordHash: await hashPassword(temporaryPassword) } });
   await endAllSessions(userId);
-  await audit({ schoolId, actorId: adminId, action: 'PASSWORD_RESET', entityType: 'User', entityId: userId });
+  await audit({ schoolId, actorId, action: 'PASSWORD_RESET', entityType: 'User', entityId: userId });
   return temporaryPassword;
 }
 
@@ -134,24 +171,31 @@ export async function auditTrail(schoolId: string, page: number) {
   return { entries, total, page, pages: Math.max(1, Math.ceil(total / PAGE_SIZE)) };
 }
 
+/** Tanzania has no summer time, so its day always starts three hours before the UTC day. */
+const TANZANIA_MS = 3 * 3_600_000;
+const dayOf = (date: Date) => new Date(date.getTime() + TANZANIA_MS).toISOString().slice(0, 10);
+
 /** Counts per day for the last `days` days, from the records people actually left. */
 export async function usageStatistics(schoolId: string, days = 14) {
-  const today = new Date();
-  today.setUTCHours(0, 0, 0, 0);
-  const since = new Date(today.getTime() - (days - 1) * DAY_MS);
-  const [signIns, attempts, tutor, materials] = await Promise.all([
-    prisma.auditLog.findMany({ where: { schoolId, action: 'SIGNED_IN', createdAt: { gte: since } }, select: { createdAt: true, actorId: true } }),
-    prisma.quizAttempt.findMany({ where: { student: { schoolId }, submittedAt: { gte: since } }, select: { submittedAt: true } }),
-    prisma.chatMessage.findMany({ where: { sender: 'STUDENT', conversation: { student: { schoolId } }, createdAt: { gte: since } }, select: { createdAt: true } }),
-    prisma.materialProgress.findMany({ where: { student: { schoolId }, openedAt: { gte: since } }, select: { openedAt: true } }),
+  const midnight = new Date(`${dayOf(new Date())}T00:00:00Z`).getTime() - TANZANIA_MS;
+  const since = new Date(midnight - (days - 1) * DAY_MS);
+  const [actions, attempts, tutor, materials] = await Promise.all([
+    prisma.auditLog.findMany({ where: { schoolId, actor: { schoolId }, createdAt: { gte: since } }, select: { createdAt: true, actorId: true } }),
+    prisma.quizAttempt.findMany({ where: { student: { schoolId }, submittedAt: { gte: since } }, select: { submittedAt: true, studentId: true } }),
+    prisma.chatMessage.findMany({ where: { sender: 'STUDENT', conversation: { student: { schoolId } }, createdAt: { gte: since } }, select: { createdAt: true, conversation: { select: { studentId: true } } } }),
+    prisma.materialProgress.findMany({ where: { student: { schoolId }, openedAt: { gte: since } }, select: { openedAt: true, studentId: true } }),
   ]);
-  const dayOf = (date: Date) => date.toISOString().slice(0, 10);
+  // A session stays open for days, so signing in alone would miss most of the people who used the platform.
+  const seen = [
+    ...actions.map((a) => ({ at: a.createdAt, who: a.actorId })), ...attempts.map((a) => ({ at: a.submittedAt, who: a.studentId })),
+    ...tutor.map((m) => ({ at: m.createdAt, who: m.conversation.studentId })), ...materials.map((m) => ({ at: m.openedAt, who: m.studentId })),
+  ].map(({ at, who }) => ({ day: dayOf(at), who }));
   const count = (dates: Date[], day: string) => dates.filter((date) => dayOf(date) === day).length;
   return Array.from({ length: days }, (_, index) => {
     const day = dayOf(new Date(since.getTime() + index * DAY_MS));
     return {
       day,
-      activeUsers: new Set(signIns.filter((s) => dayOf(s.createdAt) === day).map((s) => s.actorId)).size,
+      activeUsers: new Set(seen.filter((s) => s.day === day).map((s) => s.who)).size,
       submissions: count(attempts.map((a) => a.submittedAt), day),
       tutorQuestions: count(tutor.map((m) => m.createdAt), day),
       materialsOpened: count(materials.map((m) => m.openedAt), day),

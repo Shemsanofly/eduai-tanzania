@@ -28,9 +28,11 @@ export async function saveRecommendation(draft: Draft): Promise<{ id: string; is
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`${draft.studentId}:${draft.courseId}`}))`;
     const waiting = await tx.recommendation.findFirst({ where: { studentId: draft.studentId, courseId: draft.courseId, status: 'PENDING_REVIEW' } });
     if (waiting) {
-      if (!waiting.editedAt) {
+      // The conditions are checked again by the update itself: the teacher may be editing or approving at this moment.
+      const { count } = await tx.recommendation.updateMany({ where: { id: waiting.id, status: 'PENDING_REVIEW', editedAt: null }, data: values });
+      if (count) {
         await tx.recommendationActivity.deleteMany({ where: { recommendationId: waiting.id } });
-        await tx.recommendation.update({ where: { id: waiting.id }, data: { ...values, activities } });
+        await tx.recommendation.update({ where: { id: waiting.id }, data: { activities } });
       }
       return { id: waiting.id, isNew: false };
     }

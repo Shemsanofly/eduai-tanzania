@@ -33,6 +33,7 @@ export function UsersPage() {
   const filters = new URLSearchParams(Object.entries({ role, status, search: term.trim(), page: String(page) }).filter(([, v]) => v));
   const query = useApi<{ users: Person[]; total: number; page: number; pages: number }>(`/admin/users?${filters}`, { placeholderData: (previous) => previous });
   const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState<Person | null>(null);
   const [change, setChange] = useState<Change | null>(null);
   const [password, setPassword] = useState<{ name: string; value: string } | null>(null);
   const filter = (key: string, value: string) => { setPage(1); setParams((p) => { if (value) p.set(key, value); else p.delete(key); return p; }, { replace: true }); };
@@ -64,7 +65,9 @@ export function UsersPage() {
           <>
             <Table caption={t('users.title')} head={[t('common.name'), t('users.role'), t('common.status'), t('users.lastSeen'), t('common.actions')]}>
               {users.map((p) => {
-                const mine = p.id === me.id || p.role === 'PARENT';
+                const mine = p.id === me.id;
+                // A parent belongs to no school, so the school helps with the password and nothing else.
+                const parent = p.role === 'PARENT';
                 return (
                   <tr key={p.id}>
                     <td>{p.student ? <Link to={`/app/students/${p.id}`} className="font-semibold text-navy hover:underline">{p.fullName}</Link> : <span className="font-semibold text-navy">{p.fullName}</span>}<br /><span className="text-sm text-muted">{p.email}</span></td>
@@ -74,15 +77,16 @@ export function UsersPage() {
                     <td>
                       {!mine && (
                         <div className="flex items-center gap-1">
-                          {p.status !== 'ACTIVE' && <Button small busy={setStatus.isPending && setStatus.variables?.path.includes(p.id)} onClick={() => activate(p)}>{t(p.status === 'PENDING' ? 'users.approve' : 'users.reactivate')}</Button>}
+                          {!parent && p.status !== 'ACTIVE' && <Button small busy={setStatus.isPending && setStatus.variables?.path.includes(p.id)} onClick={() => activate(p)}>{t(p.status === 'PENDING' ? 'users.approve' : 'users.reactivate')}</Button>}
                           <Menu.Root modal={false}>
                             <Menu.Trigger className="rounded-md p-2 text-muted hover:bg-sand hover:text-navy" aria-label={t('users.more', { name: p.fullName })}><Ellipsis className="size-5" /></Menu.Trigger>
                             <Menu.Portal>
                               <Menu.Content align="end" className="z-40 min-w-52 rounded-lg border border-line bg-white p-1.5 shadow-xl [&>*]:cursor-pointer [&>*]:rounded-md [&>*]:px-3 [&>*]:py-2.5 [&>*]:text-[15px] [&>*]:outline-none [&>*]:data-highlighted:bg-sand">
+                                {!parent && <Menu.Item onSelect={() => setEditing(p)}>{t('users.edit')}</Menu.Item>}
                                 {(p.role === 'TEACHER' || p.role === 'SCHOOL_ADMIN') && <Menu.Item onSelect={() => setChange({ person: p, kind: 'role' })}>{t(p.role === 'TEACHER' ? 'users.makeAdmin' : 'users.makeTeacher')}</Menu.Item>}
                                 {p.student && <Menu.Item onSelect={() => code.mutate({ path: `/admin/students/${p.id}/link-code` }, { onSuccess: (data) => toast.success(t('users.newCodeNote', { name: p.fullName, code: data.linkCode })) })}>{t('users.newCode')}</Menu.Item>}
                                 <Menu.Item onSelect={() => setChange({ person: p, kind: 'password' })}>{t('users.resetPassword')}</Menu.Item>
-                                {p.status !== 'SUSPENDED' && <Menu.Item className="text-brick" onSelect={() => setChange({ person: p, kind: 'suspend' })}>{t('users.suspend')}</Menu.Item>}
+                                {!parent && p.status !== 'SUSPENDED' && <Menu.Item className="text-brick" onSelect={() => setChange({ person: p, kind: 'suspend' })}>{t('users.suspend')}</Menu.Item>}
                               </Menu.Content>
                             </Menu.Portal>
                           </Menu.Root>
@@ -101,11 +105,34 @@ export function UsersPage() {
       <Dialog open={adding} onClose={() => setAdding(false)} title={t('users.add')}><AddPerson onClose={() => setAdding(false)} onCreated={setPassword} /></Dialog>
       <ConfirmDialog open={!!change} onClose={() => setChange(null)} danger={change?.kind === 'suspend'} busy={apply.isPending} onConfirm={() => change && confirmChange(change)}
         title={change ? t(titles[change.kind][0], { name: change.person.fullName }) : ''} body={change ? t(titles[change.kind][1]) : ''} confirm={change ? t(titles[change.kind][2]) : ''} />
-      <Dialog open={!!password} onClose={() => setPassword(null)} title={t('users.password')} description={password ? t('users.passwordNote', { name: password.name }) : undefined}>
-        <dl className="mb-6 rounded-md bg-sand p-4"><CodeValue label={t('users.password')} value={password?.value ?? ''} /></dl>
-        <div className="flex justify-end"><Button onClick={() => setPassword(null)}>{t('common.close')}</Button></div>
-      </Dialog>
+      <Dialog open={!!editing} onClose={() => setEditing(null)} title={t('users.edit')}>{editing && <EditPerson person={editing} onClose={() => setEditing(null)} />}</Dialog>
+      <TemporaryPassword password={password} onClose={() => setPassword(null)} />
     </>
+  );
+}
+
+function TemporaryPassword({ password, onClose }: { password: { name: string; value: string } | null; onClose: () => void }) {
+  const { t } = useI18n();
+  return (
+    <Dialog open={!!password} onClose={onClose} title={t('users.password')} description={password ? t('users.passwordNote', { name: password.name }) : undefined}>
+      <dl className="mb-6 rounded-md bg-sand p-4"><CodeValue label={t('users.password')} value={password?.value ?? ''} /></dl>
+      <div className="flex justify-end"><Button onClick={onClose}>{t('common.close')}</Button></div>
+    </Dialog>
+  );
+}
+
+const FormOptions = () => { const { t } = useI18n(); return [1, 2, 3, 4, 5, 6].map((form) => <option key={form} value={form}>{t('common.form', { form })}</option>); };
+
+function EditPerson({ person, onClose }: { person: Person; onClose: () => void }) {
+  const { t } = useI18n();
+  const save = useAction({ silent: true, done: t('users.saved'), onSuccess: onClose });
+  return (
+    <form className="space-y-4.5" onSubmit={(e: FormEvent<HTMLFormElement>) => { e.preventDefault(); save.mutate({ method: 'patch', path: `/admin/users/${person.id}`, body: Object.fromEntries(new FormData(e.currentTarget)) }); }}>
+      <FormError error={save.error} />
+      <Input name="fullName" label={t('field.fullName')} minLength={2} maxLength={120} defaultValue={person.fullName} />
+      {person.student && <div className="grid grid-cols-2 gap-4"><Input name="regNo" label={t('field.regNo')} maxLength={40} defaultValue={person.student.regNo} /><Select name="form" label={t('common.formLabel')} defaultValue={person.student.form}><FormOptions /></Select></div>}
+      <FormButtons onCancel={onClose}><Button type="submit" busy={save.isPending}>{t('common.save')}</Button></FormButtons>
+    </form>
   );
 }
 
@@ -124,7 +151,7 @@ function AddPerson({ onClose, onCreated }: { onClose: () => void; onCreated: (pa
       <FormError error={create.error} />
       <Select label={t('users.role')} value={role} onChange={(e) => setRole(e.target.value as typeof role)}>{(['STUDENT', 'TEACHER', 'SCHOOL_ADMIN'] as const).map((r) => <option key={r} value={r}>{t(`role.${r}`)}</option>)}</Select>
       <Input name="fullName" label={t('field.fullName')} minLength={2} /><Input name="email" type="email" label={t('field.email')} />
-      {role === 'STUDENT' && <div className="grid grid-cols-2 gap-4"><Input name="regNo" label={t('field.regNo')} /><Select name="form" label={t('common.formLabel')}>{[1, 2, 3, 4, 5, 6].map((form) => <option key={form} value={form}>{t('common.form', { form })}</option>)}</Select></div>}
+      {role === 'STUDENT' && <div className="grid grid-cols-2 gap-4"><Input name="regNo" label={t('field.regNo')} /><Select name="form" label={t('common.formLabel')}><FormOptions /></Select></div>}
       {role === 'TEACHER' && <TagInput label={t('auth.subjects')} optional value={subjects} onChange={setSubjects} />}
       {role === 'SCHOOL_ADMIN' && <Input name="position" label={t('auth.position')} />}
       <div className="grid gap-4 sm:grid-cols-2"><Input name="phone" type="tel" label={t('auth.phone')} optional placeholder="0754 123 456" /><Select name="language" label={t('common.language')} defaultValue={language}><option value="EN">{t('language.EN')}</option><option value="SW">{t('language.SW')}</option></Select></div>
@@ -290,11 +317,14 @@ export function PlatformSchoolsPage() {
   const term = useDeferredValue(search);
   const query = useApi<{ schools: PlatformSchool[] }>(`/platform/schools?${new URLSearchParams({ search: term })}`, { placeholderData: (previous) => previous });
   const [suspending, setSuspending] = useState<PlatformSchool | null>(null);
+  const [resetting, setResetting] = useState(false);
+  const [password, setPassword] = useState<{ name: string; value: string } | null>(null);
+  const reset = useAction<{ temporaryPassword: string }>({ silent: true, onSuccess: ({ temporaryPassword }, { body }) => { setResetting(false); setPassword({ name: (body as { email: string }).email, value: temporaryPassword }); } });
   const change = useAction({ done: t('platform.changed'), onSuccess: () => setSuspending(null) });
   const set = (school: PlatformSchool, status: string) => change.mutate({ method: 'patch', path: `/platform/schools/${school.id}/status`, body: { status } });
   return (
     <>
-      <PageHeader title={t('platform.title')}>{t('platform.intro')}</PageHeader>
+      <PageHeader title={t('platform.title')} actions={<Button variant="outline" onClick={() => setResetting(true)}>{t('users.resetPassword')}</Button>}>{t('platform.intro')}</PageHeader>
       <label className="relative mb-5 block max-w-md"><span className="sr-only">{t('platform.search')}</span><Search className="absolute top-1/2 left-3 size-4.5 -translate-y-1/2 text-muted" aria-hidden /><input type="search" className="field !pl-10" placeholder={t('platform.search')} value={search} onChange={(e) => setSearch(e.target.value)} /></label>
       <Loaded query={query}>
         {({ schools }) => schools.length === 0 ? <EmptyState title={t('users.none')} body={t('users.noneBody')} /> : (
@@ -311,6 +341,14 @@ export function PlatformSchoolsPage() {
         )}
       </Loaded>
       <ConfirmDialog open={!!suspending} onClose={() => setSuspending(null)} title={t('platform.suspendTitle', { name: suspending?.name ?? '' })} body={t('platform.suspendBody')} confirm={t('users.suspend')} busy={change.isPending} onConfirm={() => suspending && set(suspending, 'SUSPENDED')} />
+      <Dialog open={resetting} onClose={() => setResetting(false)} title={t('users.resetPassword')} description={t('platform.resetBody')}>
+        <form className="space-y-4.5" onSubmit={(e: FormEvent<HTMLFormElement>) => { e.preventDefault(); reset.mutate({ path: '/platform/reset-password', body: { email: String(new FormData(e.currentTarget).get('email')).trim() } }); }}>
+          <FormError error={reset.error} />
+          <Input name="email" type="email" label={t('field.email')} />
+          <FormButtons onCancel={() => setResetting(false)}><Button type="submit" busy={reset.isPending}>{t('users.resetPassword')}</Button></FormButtons>
+        </form>
+      </Dialog>
+      <TemporaryPassword password={password} onClose={() => setPassword(null)} />
     </>
   );
 }

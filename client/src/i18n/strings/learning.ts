@@ -102,6 +102,7 @@ export const learning = {
   'result.partly': ['{{marks}} of {{total}}', '{{marks}} kati ya {{total}}'],
   'result.noAnswer': ['No answer', 'Hakuna jibu'],
   'result.rightAnswer': ['Right answer', 'Jibu sahihi'],
+  'result.hidden': ['You can still try again, so the right answers stay hidden. They appear after your last attempt or when the due date has passed.', 'Bado unaweza kujaribu tena, kwa hiyo majibu sahihi yamefichwa. Yataonekana baada ya jaribio lako la mwisho au muda wa kuwasilisha ukipita.'],
   'result.teacherNote': ['Note from your teacher', 'Ujumbe wa mwalimu wako'],
   'result.backToCourse': ['Back to the course', 'Rudi kwenye kozi'],
 
@@ -119,7 +120,7 @@ export const learning = {
   'practice.result': ['{{right}} of {{total}} correct', '{{right}} kati ya {{total}} ni sahihi'],
   'practice.again': ['Practise again', 'Rudia mazoezi'],
   'practice.none': ['No practice questions yet', 'Bado hakuna maswali ya mazoezi'],
-  'practice.noneBody': ['Take a quiz on this topic first. Its questions can then be practised here.', 'Fanya jaribio la mada hii kwanza. Kisha maswali yake yatapatikana hapa kwa mazoezi.'],
+  'practice.noneBody': ['Finish a quiz on this topic first. Its questions open here after your last attempt or when its due date has passed.', 'Maliza jaribio la mada hii kwanza. Maswali yake yatafunguka hapa baada ya jaribio lako la mwisho au muda wake ukipita.'],
 
   'plans.title': ['Study plans', 'Mipango ya kujisomea'],
   'plans.intro': ['Drafted by AI from your results and approved by your teacher. A plan stays open for 30 days.', 'Imeandaliwa na AI kutokana na matokeo yako na kuidhinishwa na mwalimu wako. Mpango hubaki wazi kwa siku 30.'],

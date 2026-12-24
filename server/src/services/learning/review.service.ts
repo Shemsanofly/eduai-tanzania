@@ -28,7 +28,7 @@ export async function teacherDashboard(teacherId: string) {
     }),
     prisma.performanceRecord.findMany({
       where: { ...mine, riskLevel: { in: ['HIGH', 'MEDIUM'] } }, orderBy: { riskScore: 'desc' }, take: 6,
-      select: { average: true, riskLevel: true, riskScore: true, courseId: true, course: { select: { title: true } }, student: { select: { userId: true, user: { select: { fullName: true } } } } },
+      select: { average: true, gradedCount: true, riskLevel: true, riskScore: true, courseId: true, course: { select: { title: true } }, student: { select: { userId: true, user: { select: { fullName: true } } } } },
     }),
     prisma.assignment.count({ where: { ...mine, published: false } }),
   ]);
@@ -40,6 +40,7 @@ export async function teacherDashboard(teacherId: string) {
       atRisk: performanceRecords.filter((r) => r.riskLevel === 'HIGH').length,
     })),
     recent: recent.map(({ student, ...attempt }) => ({ ...attempt, student: student.user.fullName })),
-    needsAttention: records.map(({ student, course, ...record }) => ({ ...record, course: course.title, studentId: student.userId, student: student.user.fullName })),
+    needsAttention: records.map(({ student, course, gradedCount, average, ...record }) => ({
+      ...record, average: gradedCount ? average : null, course: course.title, studentId: student.userId, student: student.user.fullName })),
   };
 }

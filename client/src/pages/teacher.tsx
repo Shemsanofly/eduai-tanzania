@@ -193,20 +193,28 @@ const Heading = ({ name, detail, badge }: { name: string; detail: string; badge:
 
 function PlanReview({ item }: { item: ReviewItem }) {
   const { t, date } = useI18n();
+  // New results can rewrite a waiting plan while the teacher reads it. The version on screen is the one that gets approved.
+  const [seen, setSeen] = useState(item);
   const [content, setContent] = useState(item.content);
   const [rejecting, setRejecting] = useState(false);
   const decide = useAction({ done: t('reviews.planPublished') });
   const pending = item.status === 'PENDING_REVIEW';
+  const changed = pending && seen.updatedAt !== item.updatedAt;
   return (
     <article className="panel space-y-5 p-5 sm:p-6">
+      {changed && (
+        <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-md bg-marigold-wash px-4 py-3 text-marigold-ink">
+          <p>{t('reviews.changed')}</p><Button small variant="outline" onClick={() => { setSeen(item); setContent(item.content); }}>{t('reviews.showNew')}</Button>
+        </div>
+      )}
       <Heading name={item.student.user.fullName} detail={`${item.course.title}, ${date(item.createdAt)}`} badge={pending ? <Badge tone="amber">{t('reviews.waiting')}</Badge> : <Badge tone={item.status === 'REJECTED' ? 'brick' : 'teal'}>{t(`reviews.status.${item.status}` as TextKey)}</Badge>} />
-      <EvidenceView evidence={item.evidence} />
+      <EvidenceView evidence={(pending ? seen : item).evidence} />
       {pending ? <TextArea label={t('reviews.planText')} value={content} maxLength={2000} onChange={(e) => setContent(e.target.value)} /> : <p className="whitespace-pre-line">{item.content}</p>}
-      <div><h3 className="mb-2 text-base">{t('reviews.steps')}</h3><ol className="list-decimal space-y-1 pl-5 text-[15px] marker:text-teal-dark">{item.activities.map((a) => <li key={a.id}>{t(`activity.${a.kind}`, { topic: a.topic })}</li>)}</ol></div>
+      <div><h3 className="mb-2 text-base">{t('reviews.steps')}</h3><ol className="list-decimal space-y-1 pl-5 text-[15px] marker:text-teal-dark">{(pending ? seen : item).activities.map((a) => <li key={a.id}>{t(`activity.${a.kind}`, { topic: a.topic })}</li>)}</ol></div>
       {item.reason && <p className="rounded-md bg-brick-wash px-4 py-3 text-[15px]"><strong>{t('reviews.reason')}:</strong> {item.reason}</p>}
       {pending && (
         <div className="flex flex-wrap gap-2.5">
-          <Button busy={decide.isPending} disabled={!content.trim()} onClick={() => decide.mutate({ path: `/reviews/recommendations/${item.id}`, body: { decision: 'APPROVED', ...(content !== item.content ? { content } : {}) } })}>{t('reviews.approvePlan')}</Button>
+          <Button busy={decide.isPending} disabled={!content.trim() || changed} onClick={() => decide.mutate({ path: `/reviews/recommendations/${item.id}`, body: { decision: 'APPROVED', seenAt: seen.updatedAt, ...(content !== seen.content ? { content } : {}) } })}>{t('reviews.approvePlan')}</Button>
           <Button variant="dangerQuiet" onClick={() => setRejecting(true)}>{t('reviews.reject')}</Button>
         </div>
       )}

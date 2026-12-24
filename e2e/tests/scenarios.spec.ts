@@ -142,6 +142,7 @@ test('Process 1: a student takes the quiz, and sees the study plan only after th
   await page.getByRole('button', { name: 'Join course' }).click();
   await expect(page.getByRole('tab', { name: /Quizzes/ })).toBeVisible();
   await failQuiz(page, 'Equations check');
+  await expect(page.getByText('Right answer').or(page.getByText('right answers stay hidden')).first()).toBeVisible();
   await expect(page.getByText(/teacher/i).first()).toBeVisible();
 
   await nav(page, 'Study plans');
@@ -252,6 +253,31 @@ test('Process 4, later: AI services stop when the subscription ends, and a renew
   await expect(admin.getByText('AI services are on until')).toBeVisible();
   await student.goto('/app/tutor');
   await expect(student.getByLabel('Ask a question')).toBeVisible();
+});
+
+test('School office: the administrator corrects a name and gives a parent a new password', async ({ browser }) => {
+  const { admin } = people;
+  await nav(admin, 'People');
+  await admin.getByRole('button', { name: 'More actions for Tumaini Joseph' }).click();
+  await admin.getByRole('menuitem', { name: 'Correct details' }).click();
+  await dialogOf(admin).getByLabel('Full name').fill('Tumaini J. Mbwambo');
+  await dialogOf(admin).getByLabel('Form').selectOption('3');
+  await dialogOf(admin).getByRole('button', { name: 'Save' }).click();
+  await toast(admin, 'Details saved');
+  await expect(admin.getByRole('row').filter({ hasText: 'Tumaini J. Mbwambo' }).first()).toContainText('Form 3');
+
+  await admin.getByRole('button', { name: 'More actions for Joseph Mbwambo' }).click();
+  await expect(admin.getByRole('menuitem')).toHaveCount(1);
+  await admin.getByRole('menuitem', { name: 'Reset password' }).click();
+  await dialogOf(admin).getByRole('button', { name: 'Reset password' }).click();
+  const temporary = await dialogOf(admin).locator('code').innerText();
+  const parent = await person(browser);
+  await parent.goto('/login');
+  await parent.getByLabel('Email').fill(email('parent'));
+  await parent.getByLabel('Password').fill(temporary);
+  await parent.locator('form button[type=submit]').click();
+  await expect(parent.getByRole('heading', { name: 'Tumaini J. Mbwambo' })).toBeVisible();
+  await parent.context().close();
 });
 
 /** Answers a quiz wrong on purpose, so there is something to improve. */

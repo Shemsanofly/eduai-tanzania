@@ -23,15 +23,19 @@ const schema = z.object({
   ANTHROPIC_API_KEY: z.preprocess(blankToUndefined, z.string().optional()),
   AI_MODEL: z.preprocess(blankToUndefined, z.string().optional()),
   PAYMENT_GATEWAY: z.string().default('sandbox'),
+  /** Simulated payments switch paid services on for free, so a production server refuses them unless told otherwise. */
+  ALLOW_SANDBOX_PAYMENTS: z.enum(['true', 'false']).or(z.literal('').transform(() => 'false' as const)).default('false'),
   PAYMENT_CALLBACK_SECRET: z.string().min(32, 'PAYMENT_CALLBACK_SECRET must be at least 32 characters'),
   SMS_PROVIDER: z.string().default('sandbox'),
+  /** How many reverse proxies stand in front of the API. Too high a number lets callers invent their address. */
+  TRUST_PROXY: z.preprocess(blankToUndefined, z.coerce.number().int().min(0).max(5).default(0)),
   /** Turned off by the automated browser tests, which sign in many times a minute. */
   RATE_LIMITS: z.enum(['on', 'off']).default('on'),
 });
 
 const parsed = schema.safeParse({
   ...process.env,
-  ...(isTest ? { DATABASE_URL: process.env.TEST_DATABASE_URL, NODE_ENV: 'test' } : {}),
+  ...(isTest ? { DATABASE_URL: process.env.TEST_DATABASE_URL, NODE_ENV: 'test', RATE_LIMITS: process.env.RATE_LIMITS ?? 'off' } : {}),
 });
 
 if (!parsed.success) {
@@ -41,6 +45,10 @@ if (!parsed.success) {
 
 if (parsed.data.NODE_ENV === 'production' && /replace-me/.test(parsed.data.JWT_SECRET + parsed.data.PAYMENT_CALLBACK_SECRET)) {
   throw new Error('JWT_SECRET and PAYMENT_CALLBACK_SECRET still hold their example values.');
+}
+
+if (parsed.data.NODE_ENV === 'production' && parsed.data.PAYMENT_GATEWAY === 'sandbox' && parsed.data.ALLOW_SANDBOX_PAYMENTS !== 'true') {
+  throw new Error('PAYMENT_GATEWAY is "sandbox", which gives paid services away without money. Configure a real gateway, or set ALLOW_SANDBOX_PAYMENTS=true for a demonstration server.');
 }
 
 export const env = {

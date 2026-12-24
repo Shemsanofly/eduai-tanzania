@@ -1,3 +1,4 @@
+import type { Prisma } from '../../generated/prisma/client.js';
 import { isEnrolled } from '../../persistence/access.repository.js';
 import { getLearningHistory } from '../../persistence/performance.repository.js';
 import { prisma } from '../../persistence/prisma.js';
@@ -51,13 +52,21 @@ export async function performanceHistory(studentId: string) {
   return { average: averageOf(courses), courses, attempts };
 }
 
-/** Practice reuses questions the student has already handed in, so it cannot reveal the answers of open work. */
-const alreadySeen = (studentId: string) => ({ answers: { some: { attempt: { studentId } } } });
+/** Practice reuses the questions of work the student has handed in and cannot do again, so it never reveals the answers of open work. */
+async function finishedWork(studentId: string, courseId?: string) {
+  const work = await prisma.assignment.findMany({
+    where: { courseId, attempts: { some: { studentId } } },
+    select: { id: true, maxAttempts: true, dueDate: true, _count: { select: { attempts: { where: { studentId } } } } },
+  });
+  const now = new Date();
+  const done = work.filter((w) => w._count.attempts >= w.maxAttempts || (w.dueDate && w.dueDate < now));
+  return { assignmentId: { in: done.map((w) => w.id) }, answers: { some: { attempt: { studentId } } }, type: { not: 'WRITTEN' } } satisfies Prisma.QuestionWhereInput;
+}
 
 export async function practiceQuestions(studentId: string, courseId: string, topic: string) {
   if (!(await isEnrolled(studentId, courseId))) throw forbidden('NOT_ENROLLED', 'Enrol in this course first.');
   const questions = await prisma.question.findMany({
-    where: { ...alreadySeen(studentId), topic: { equals: topic, mode: 'insensitive' }, type: { not: 'WRITTEN' }, assignment: { courseId } },
+    where: { ...(await finishedWork(studentId, courseId)), topic: { equals: topic, mode: 'insensitive' } },
     select: { id: true, type: true, text: true, options: true, marks: true, answers: { where: { attempt: { studentId } }, orderBy: { attempt: { submittedAt: 'desc' } }, take: 1, select: { correct: true } } },
   });
   // Questions answered wrongly last time come first.
@@ -65,11 +74,11 @@ export async function practiceQuestions(studentId: string, courseId: string, top
 }
 
 export async function checkPractice(studentId: string, answers: SubmittedAnswer[]) {
-  const questions = await prisma.question.findMany({ where: { id: { in: answers.map((a) => a.questionId) }, ...alreadySeen(studentId), type: { not: 'WRITTEN' } } });
+  const questions = await prisma.question.findMany({ where: { id: { in: answers.map((a) => a.questionId) }, ...(await finishedWork(studentId)) } });
   const byId = new Map(questions.map((q) => [q.id, q]));
   return answers.map(({ questionId, response }) => {
     const question = byId.get(questionId);
-    if (!question) throw forbidden('NOT_ALLOWED', 'You can only practise questions you have already answered.');
+    if (!question) throw forbidden('NOT_ALLOWED', 'You can only practise questions of work you have finished.');
     return { questionId, correct: checkAnswer(question, response) === true, answerKey: question.answerKey, explanation: question.explanation };
   });
 }

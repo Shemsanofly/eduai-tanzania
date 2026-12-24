@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { ConfirmDialog, Dialog, FormButtons } from '@/components/Dialog';
 import { Badge, Button, FormError, Input, Loaded, PageHeader, Panel, Section, Table, type Tone } from '@/components/ui';
 import { useUser } from '@/contexts/AuthContext';
+import { useToast } from '@/contexts/ToastContext';
 import { useAction, useApi, useDownload } from '@/hooks/useApi';
 import { useI18n, type TextKey } from '@/i18n';
 import type { CurrentSubscription, MobileProvider, Payment, Plan, SubStatus } from '@/services/types';
@@ -59,6 +60,7 @@ export function SubscriptionPage() {
                   <SubscriptionSummary current={current} />
                   <div className="flex flex-wrap gap-2.5">
                     {s.status === 'PAYMENT_FAILED' && <Button icon={RefreshCw} onClick={() => setPaying({ plan: s.plan, mode: 'retry' })}>{t('sub.retry')}</Button>}
+                    {payment && s.status === 'PAYMENT_FAILED' && mayStillArrive(payment) && <CheckButton payment={payment} />}
                     {s.status === 'EXPIRED' && <Button icon={RefreshCw} onClick={() => setPaying({ plan: s.plan, mode: 'renew' })}>{t('sub.renew')}</Button>}
                     {(s.status === 'PAYMENT_FAILED' || s.status === 'EXPIRED') && <Button variant="dangerQuiet" onClick={() => setCancelling(true)}>{t('sub.cancel')}</Button>}
                     {s.status === 'ACTIVE' && gateway.simulated && <Button small variant="outline" icon={FlaskConical} busy={expire.isPending} onClick={() => expire.mutate({ path: '/sandbox/expire' })}>{t('sub.expire')}</Button>}
@@ -147,9 +149,12 @@ function SandboxPhone({ payment }: { payment: Payment }) {
     </motion.section>
   );
 }
+/** The request ended without an answer, but the operator may have taken the money all the same. */
+const mayStillArrive = (payment: Payment) => payment.failureReason === 'TIMED_OUT' || payment.failureReason === 'GATEWAY_UNAVAILABLE';
 function CheckButton({ payment }: { payment: Payment }) {
   const { t } = useI18n();
-  const check = useAction();
+  const toast = useToast();
+  const check = useAction<{ payment: Payment }>({ onSuccess: (data) => { if (data.payment.status === payment.status && data.payment.failureReason === payment.failureReason) toast.success(t('sub.nothingYet')); } });
   return <Button variant="outline" icon={RefreshCw} busy={check.isPending} onClick={() => check.mutate({ path: `/payments/${payment.id}/check` })}>{t('sub.check')}</Button>;
 }
 

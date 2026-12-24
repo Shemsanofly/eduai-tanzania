@@ -49,22 +49,25 @@ async function own(admin: Admin, id: string) {
 /** Sequence messages 47 to 49: createSubscription(schoolId, plan), save(PENDING_PAYMENT), requestPayment(amount, phone). */
 export async function createSubscription(admin: Admin, planCode: string, request: PaymentRequest) {
   const plan = await findPlan(planCode);
-  let subscription: Subscription;
   try {
-    subscription = await prisma.subscription.create({ data: { schoolId: admin.schoolId, planId: plan.id, status: 'PENDING_PAYMENT' } });
+    return await requestPayment(plan, request, async (tx) => {
+      const subscription = await tx.subscription.create({ data: { schoolId: admin.schoolId, planId: plan.id, status: 'PENDING_PAYMENT' } });
+      await audit({ schoolId: admin.schoolId, actorId: admin.id, action: 'SUBSCRIPTION_STATE', entityType: 'Subscription', entityId: subscription.id, detail: { from: null, to: 'PENDING_PAYMENT', event: 'create' } }, tx);
+      return subscription.id;
+    });
   } catch (error) {
     if (isUniqueViolation(error)) throw conflict('SUBSCRIPTION_EXISTS', 'Your school already has a subscription. Retry, renew or cancel it first.');
     throw error;
   }
-  await audit({ schoolId: admin.schoolId, actorId: admin.id, action: 'SUBSCRIPTION_STATE', entityType: 'Subscription', entityId: subscription.id, detail: { from: null, to: 'PENDING_PAYMENT', event: 'create' } });
-  return requestPayment(subscription, plan, request);
 }
 
 /** PaymentFailed --retry--> PendingPayment */
 export async function retrySubscription(admin: Admin, id: string, request: PaymentRequest) {
   const subscription = await own(admin, id);
-  if (!(await prisma.$transaction((tx) => fire(tx, subscription, 'retry', {}, admin.id)))) throw changedMeanwhile();
-  return requestPayment(subscription, subscription.plan, request);
+  return requestPayment(subscription.plan, request, async (tx) => {
+    if (!(await fire(tx, subscription, 'retry', {}, admin.id))) throw changedMeanwhile();
+    return id;
+  });
 }
 
 /** Expired --renew--> PendingPayment. The school may choose another plan. */
@@ -72,8 +75,10 @@ export async function renewSubscription(admin: Admin, id: string, planCode: stri
   const [subscription, plan] = await Promise.all([own(admin, id), findPlan(planCode)]);
   await expireIfDue(subscription);
   const current = await own(admin, id);
-  if (!(await prisma.$transaction((tx) => fire(tx, current, 'renew', { planId: plan.id, warnedAt: null }, admin.id)))) throw changedMeanwhile();
-  return requestPayment(current, plan, request);
+  return requestPayment(plan, request, async (tx) => {
+    if (!(await fire(tx, current, 'renew', { planId: plan.id, warnedAt: null }, admin.id))) throw changedMeanwhile();
+    return id;
+  });
 }
 
 /** PaymentFailed --cancel--> Cancelled, Expired --close account--> Cancelled */
@@ -83,11 +88,13 @@ export async function cancelSubscription(admin: Admin, id: string) {
   return own(admin, id);
 }
 
-async function requestPayment(subscription: Subscription, plan: SubscriptionPlan, request: PaymentRequest) {
+/** `waiting` moves the subscription to PendingPayment. It shares a transaction with the payment, so neither exists without the other. */
+async function requestPayment(plan: SubscriptionPlan, request: PaymentRequest, waiting: (tx: Prisma.TransactionClient) => Promise<string>) {
   const gateway = mobileMoneyGateway();
-  const payment = await prisma.payment.create({
-    data: { subscriptionId: subscription.id, reference: `EDUAI-${randomCode(10)}`, ...request, amount: plan.priceTzs, planName: plan.nameEn, simulated: gateway.simulated },
-  });
+  const payment = await prisma.$transaction(async (tx) =>
+    tx.payment.create({
+      data: { subscriptionId: await waiting(tx), reference: `EDUAI-${randomCode(10)}`, ...request, amount: plan.priceTzs, planName: plan.nameEn, simulated: gateway.simulated },
+    }));
   try {
     await gateway.requestPayment({ reference: payment.reference, amount: payment.amount, ...request });
   } catch (error) {
@@ -95,7 +102,7 @@ async function requestPayment(subscription: Subscription, plan: SubscriptionPlan
     await settle(payment.reference, { status: 'FAILED', amountReceived: null, gatewayRef: null }, 'GATEWAY_UNAVAILABLE');
   }
   return {
-    subscription: await prisma.subscription.findUniqueOrThrow({ where: { id: subscription.id }, include: { plan: true } }),
+    subscription: await prisma.subscription.findUniqueOrThrow({ where: { id: payment.subscriptionId }, include: { plan: true } }),
     payment: await prisma.payment.findUniqueOrThrow({ where: { id: payment.id } }),
   };
 }
@@ -107,8 +114,33 @@ async function requestPayment(subscription: Subscription, plan: SubscriptionPlan
 export async function handleCallback(reference: string): Promise<void> {
   const payment = await prisma.payment.findUnique({ where: { reference } });
   if (!payment) throw notFound('The payment');
-  if (payment.status !== 'PENDING') return;
-  await settle(reference, await mobileMoneyGateway().verifyTransaction(reference));
+  if (payment.status === 'PENDING') await settle(reference, await mobileMoneyGateway().verifyTransaction(reference));
+  else if (mayStillArrive(payment)) await settleLate(reference, await mobileMoneyGateway().verifyTransaction(reference));
+}
+
+/** We gave up waiting, but the operator may have taken the money all the same. */
+const mayStillArrive = (payment: Payment) => payment.status === 'FAILED' && (payment.failureReason === 'TIMED_OUT' || payment.failureReason === 'GATEWAY_UNAVAILABLE');
+
+/**
+ * Money that arrived after the payment had failed. If the school still has no subscription, this is the same as a retry
+ * that succeeds, along the arrows retry, callbackReceived and verified. Otherwise it is recorded, and the school is told.
+ */
+async function settleLate(reference: string, result: TransactionResult): Promise<void> {
+  if (result.status !== 'PAID') return;
+  const late = await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM "Payment" WHERE reference = ${reference} FOR UPDATE`;
+    const payment = await tx.payment.findUniqueOrThrow({ where: { reference }, include: { subscription: true } });
+    if (!mayStillArrive(payment)) return null;
+    const usable = result.amountReceived === payment.amount && payment.subscription.status === 'PAYMENT_FAILED' && (await fire(tx, payment.subscription, 'retry'));
+    if (usable) {
+      await tx.payment.update({ where: { id: payment.id }, data: { status: 'PENDING', failureReason: null } });
+      return null;
+    }
+    await tx.payment.update({ where: { id: payment.id }, data: { failureReason: 'PAID_LATE', amountReceived: result.amountReceived, gatewayRef: result.gatewayRef } });
+    return payment;
+  });
+  if (!late) return settle(reference, result);
+  await sendSMS({ userIds: await adminIds(late.subscription.schoolId), type: 'PAYMENT_LATE', link: '/app/subscription', content: templates.paymentLate(result.amountReceived ?? late.amount, reference) });
 }
 
 /** Payment.verify() and messages 54 to 60. Idempotent: only the caller that moves PendingPayment to Verifying goes on. */
@@ -207,11 +239,14 @@ export async function expireSubscriptions(): Promise<void> {
 
 /** A PIN prompt nobody answered. The gateway is asked one last time before the payment counts as failed. */
 export async function failStalePayments(): Promise<void> {
+  const gateway = mobileMoneyGateway();
   const stale = await prisma.payment.findMany({ where: { status: 'PENDING', createdAt: { lt: new Date(Date.now() - PROMPT_TIMEOUT_MS) } } });
   for (const { reference } of stale) {
-    const result = await mobileMoneyGateway().verifyTransaction(reference);
-    if (result.status === 'PENDING') await settle(reference, { ...result, status: 'FAILED' }, 'TIMED_OUT');
-    else await settle(reference, result);
+    const result = await gateway.verifyTransaction(reference);
+    if (result.status === 'PENDING') {
+      await gateway.cancelRequest(reference).catch((error: unknown) => console.error('[payments] the prompt could not be withdrawn', error));
+      await settle(reference, { ...result, status: 'FAILED' }, 'TIMED_OUT');
+    } else await settle(reference, result);
   }
 }
 

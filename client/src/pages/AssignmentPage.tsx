@@ -194,7 +194,7 @@ function Marking({ attempt }: { attempt: Attempt }) {
                 <Input wrapper="w-40" type="number" min={0} max={a.question.marks} step="0.5" label={t('marking.marksOf', { total: a.question.marks })} value={marks[a.id] ?? ''} onChange={(e) => setMarks((all) => ({ ...all, [a.id]: e.target.value }))} />
                 {a.question.explanation && <p className="flex-1 text-[15px] text-muted"><strong>{t('marking.guide')}:</strong> {a.question.explanation}</p>}
               </div>
-            ) : a.correct === false && <p className="mt-2 text-[15px] text-muted">{t('result.rightAnswer')}: {readable(a.question, a.question.answerKey)}</p>}
+            ) : a.correct === false && <p className="mt-2 text-[15px] text-muted">{t('result.rightAnswer')}: {readable(a.question, a.question.answerKey ?? '')}</p>}
           </li>
         ))}
       </ol>
