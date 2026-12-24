@@ -40,14 +40,18 @@ another one that the diagram does not allow.
 |---|---|---|
 | 1 | The package diagram gives `learning` and `aiengine` no arrow to `notification`, but the state machine says "entry / notify teacher" and "entry / notify student". | Both publish a domain event (`utils/events.ts`); `notification` subscribes. The dependency arrows stay as drawn and the notification still happens. |
 | 2 | The sequence diagram saves a recommendation as `PENDING`; the state machine calls it `PendingReview`. | Stored as `PENDING_REVIEW`. `GENERATED` and `APPROVED` are passed through in the same transaction and recorded in the audit log. |
-| 3 | Q8 asks administrators to manage "schools participating in the platform", which conflicts with school-level isolation. | `SchoolAdmin.platformOperator` marks EduAI staff. Only they can list, add or suspend schools, and they see counts, never student records. |
+| 3 | Q8 asks administrators to manage "schools participating in the platform", which conflicts with school-level isolation. | `SchoolAdmin.platformOperator` marks EduAI staff. Only they can list or suspend schools, and they see counts, never student records. A school joins by registering itself. |
 | 4 | `Assignment 1..* Question`, but the brief has both quizzes and assignments. | One `Assignment` table with a `type`. Objective questions are graded at once; written answers wait for the teacher. |
 | 5 | What exactly is premium? | AI tutor, recommendations, risk alerts, quiz and lesson-plan generation, AI insights. Courses, materials, quizzes, grading, reports and messages always work. |
-| 6 | A payment still waiting for the PIN has no arrow out of `PendingPayment` except `callbackReceived`. | An unanswered prompt times out after 15 minutes. That is treated as a callback with a failed result, so it ends in `PaymentFailed`, from which the admin can retry or cancel. |
+| 6 | A payment still waiting for the PIN has no arrow out of `PendingPayment` except `callbackReceived`. | An unanswered prompt times out after 15 minutes. That is treated as a callback with a failed result, so it ends in `PaymentFailed`, from which the admin can retry or cancel. If the money arrives after all, that counts as a retry that succeeds; if the school no longer needs it, it is recorded and the administrator is told. |
 | 7 | Renewal is only drawn from `Expired`. | Kept. Administrators are warned seven days before expiry. |
 | 8 | How does a parent prove the link to a child? | Registration number **and** the student's private link code, which the student and the school office can see. |
 | 9 | Who may register as a teacher? | Anyone with the school's join code, but the account is `PENDING` until an administrator approves it. |
 | 10 | Course has one `teacherId`. | Kept. An administrator can reassign a course; access moves with it immediately. |
+| 11 | The overview gives presentation no arrow to `notification`, but people must be able to open their notification history. | One arrow is added: `NotificationController` reads the inbox. It cannot send anything. |
+| 12 | Two arrows wait for a date (`after(30 days)`, `dateReached`). What fires them? | `src/jobs.ts` runs every ten minutes. Access is also checked against the date on every request, so premium ends on time even between two runs. |
+| 13 | A quiz may allow several attempts. When does the student see the right answers? | After the last attempt or the due date. Until then the result shows which answers were right or wrong, without the key. Practice uses finished work only. |
+| 14 | New results can change a study plan while the teacher reads it. | The approval names the version on the teacher's screen. If the plan has changed since, the answer is `PLAN_CHANGED` and the teacher reads the new version first. |
 
 ## State machines
 
@@ -67,7 +71,7 @@ Any transition not in the diagram throws `INVALID_TRANSITION` (HTTP 409).
 ## Payments
 
 `MobileMoneyGateway` is an interface. The sandbox implementation keeps its own ledger (`SandboxTransaction`), shows a
-simulated PIN prompt and sends signed callbacks. The callback is never trusted: `verifyTransaction` asks the gateway and
+simulated PIN prompt and sends a signed callback through the same check a real operator would meet. The callback is never trusted: `verifyTransaction` asks the gateway and
 premium is activated only if the result is paid **and** the amount equals the expected amount.
 
 ## Security
