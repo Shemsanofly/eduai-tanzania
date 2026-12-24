@@ -178,5 +178,5 @@ export const school = {
   'platform.suspendTitle': ['Suspend {{name}}?', 'Simamisha {{name}}?'],
   'platform.suspendBody': ['Nobody from this school can sign in until you reactivate it.', 'Hakuna mtu wa shule hii atakayeweza kuingia hadi uiwashe tena.'],
   'platform.changed': ['School status changed', 'Hali ya shule imebadilishwa'],
-  'platform.resetBody': ['For parents and school administrators nobody else can help. First make sure who is asking.', 'Kwa wazazi na wasimamizi wa shule wasioweza kusaidiwa na mwingine. Kwanza hakikisha ni nani anayeomba.'],
+  'platform.resetBody': ['Use this when a parent or a school administrator cannot get help from their own school. Make sure first who is asking.', 'Tumia hii mzazi au msimamizi asipoweza kusaidiwa na shule yake. Kwanza hakikisha ni nani anayeomba.'],
 } satisfies Record<string, [string, string]>;
