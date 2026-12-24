@@ -53,7 +53,7 @@ export async function registerStudent(input: RegisterStudent): Promise<string> {
   const user = await creatingAccount(() =>
     prisma.user.create({
       data: {
-        fullName: input.fullName, email: input.email, passwordHash, language: input.language, phone: input.phone, role: 'STUDENT', schoolId: school.id,
+        fullName: input.fullName, email: input.email, passwordHash, language: input.language, phone: input.phone, role: 'STUDENT', schoolId: school.id, lastLoginAt: new Date(),
         student: { create: { schoolId: school.id, regNo: input.regNo, form: input.form, interests: input.interests, linkCode: randomCode(8) } },
       },
     }));
@@ -80,7 +80,7 @@ export async function registerParent(input: RegisterParent): Promise<string> {
   const passwordHash = await hashPassword(input.password);
   const user = await creatingAccount(() =>
     prisma.user.create({
-      data: { fullName: input.fullName, email: input.email, passwordHash, language: input.language, phone: input.phone, role: 'PARENT', parent: { create: {} } },
+      data: { fullName: input.fullName, email: input.email, passwordHash, language: input.language, phone: input.phone, role: 'PARENT', lastLoginAt: new Date(), parent: { create: {} } },
     }));
   await audit({ actorId: user.id, action: 'USER_REGISTERED', entityType: 'User', entityId: user.id, detail: { role: 'PARENT' } });
   return user.id;
@@ -91,7 +91,7 @@ export async function registerSchool(input: RegisterSchool): Promise<string> {
   const user = await creatingAccount(() =>
     prisma.user.create({
       data: {
-        fullName: input.fullName, email: input.email, passwordHash, language: input.language, phone: input.phone, role: 'SCHOOL_ADMIN',
+        fullName: input.fullName, email: input.email, passwordHash, language: input.language, phone: input.phone, role: 'SCHOOL_ADMIN', lastLoginAt: new Date(),
         school: { create: { name: input.schoolName, region: input.region, district: input.district, code: randomCode(6), joinCode: randomCode(8) } },
         schoolAdmin: { create: { position: input.position } },
       },

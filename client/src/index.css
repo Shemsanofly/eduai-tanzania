@@ -34,6 +34,10 @@
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
   }
+  /* A one-column grid must shrink with a phone screen instead of growing to its longest line. */
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
   h1,
   h2,
   h3 {
