@@ -159,7 +159,7 @@ function CheckButton({ payment }: { payment: Payment }) {
 }
 
 function PaymentHistory() {
-  const { t, time, money, language, has } = useI18n();
+  const { t, time, money, language, has, pick } = useI18n();
   const query = useApi<{ payments: Payment[] }>('/payments');
   const download = useDownload();
   return (
@@ -172,7 +172,7 @@ function PaymentHistory() {
               return (
                 <tr key={p.id}>
                   <td className="whitespace-nowrap">{time(p.createdAt)}</td>
-                  <td>{p.planName}<br /><span className="text-[13px] text-muted">{p.reference}</span></td>
+                  <td>{pick(p.planName, p.planNameSw)}<br /><span className="text-[13px] text-muted">{p.reference}</span></td>
                   <td className="whitespace-nowrap tabular-nums">{money(p.amount)}</td>
                   <td>{t(`provider.${p.provider}`)}{p.simulated && <span className="block text-[13px] text-muted">{t('sub.simulated')}</span>}</td>
                   <td><Badge tone={p.status === 'VERIFIED' ? 'teal' : p.status === 'FAILED' ? 'brick' : 'amber'}>{t(`sub.pay.${p.status}`)}</Badge>{has(reason) && <span className="mt-1 block max-w-56 text-[13px] text-muted">{t(reason as TextKey)}</span>}</td>

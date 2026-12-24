@@ -35,7 +35,8 @@ export const people = {
 
   'profile.title': ['Profile', 'Wasifu'],
   'profile.details': ['Your details', 'Taarifa zako'],
-  'profile.emailFixed': ['Your school can change the email.', 'Shule yako inaweza kubadilisha barua pepe.'],
+  'profile.emailFixed': ['A school administrator can change the email.', 'Msimamizi wa shule anaweza kubadilisha barua pepe.'],
+  'profile.emailFixedParent': ['You sign in with this email, so it cannot be changed.', 'Unaingia kwa barua pepe hii, hivyo haiwezi kubadilishwa.'],
   'profile.passwordTitle': ['Change password', 'Badilisha nenosiri'],
   'profile.passwordNote': ['You will be signed out on your other devices.', 'Utatolewa kwenye vifaa vyako vingine.'],
   'profile.currentPassword': ['Current password', 'Nenosiri la sasa'],

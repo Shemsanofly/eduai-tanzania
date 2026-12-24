@@ -1,13 +1,19 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { applyLanguage, savedLanguage } from '@/i18n';
-import { api, onSignedOut, refreshSession, setAccessToken, type SessionPayload } from '@/services/api';
+import { api, isRefusal, onSignedOut, refreshSession, setAccessToken, type SessionPayload } from '@/services/api';
+import { drafts } from '@/services/drafts';
 import type { Language, User } from '@/services/types';
 
 interface Auth {
   user: User | null;
   /** True until the first check for an existing session has finished. */
   checking: boolean;
+  /** Why that check could not finish, for example because there is no network. */
+  problem: unknown;
+  retry: () => void;
+  /** Who used this tab last. The next person must not land on their page. */
+  lastUserId: string | null;
   signIn: (session: SessionPayload) => void;
   signOut: () => Promise<void>;
   setUser: (user: User) => void;
@@ -25,10 +31,13 @@ const hint = {
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUserState] = useState<User | null>(null);
   const [checking, setChecking] = useState(hint.get);
+  const [problem, setProblem] = useState<unknown>(null);
+  const [lastUserId, setLastUserId] = useState<string | null>(null);
   const queries = useQueryClient();
 
   const setUser = useCallback((next: User) => {
     setUserState(next);
+    setLastUserId(next.id);
     applyLanguage(next.language);
   }, []);
   const clear = useCallback(() => {
@@ -39,22 +48,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     queries.clear();
   }, [queries]);
 
+  const check = useCallback(() => {
+    refreshSession()
+      .then((session) => { setProblem(null); setUser(session.user); })
+      .catch((error: unknown) => { if (isRefusal(error)) { setProblem(null); clear(); } else setProblem(error); })
+      .finally(() => setChecking(false));
+  }, [clear, setUser]);
   useEffect(() => {
     onSignedOut(clear);
-    if (!hint.get()) return;
-    refreshSession().then((session) => setUser(session.user)).catch(clear).finally(() => setChecking(false));
-  }, [clear, setUser]);
+    if (hint.get()) check();
+  }, [clear, check]);
 
   const value = useMemo<Auth>(() => ({
-    user, checking, setUser,
+    user, checking, problem, lastUserId, setUser,
+    retry: () => { setChecking(true); check(); },
     signIn: (session) => {
       queries.clear();
+      setProblem(null);
       setAccessToken(session.accessToken);
       hint.set(true);
       setUser(session.user);
     },
     signOut: async () => {
       await api.post('/auth/logout').catch(() => undefined);
+      drafts.clear();
       clear();
     },
     changeLanguage: (language) => {
@@ -65,7 +82,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         void api.patch('/auth/me', { language }).catch(() => undefined);
       }
     },
-  }), [user, checking, setUser, clear, queries]);
+  }), [user, checking, problem, lastUserId, check, setUser, clear, queries]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

@@ -94,10 +94,11 @@ export async function publishAssignment(user: AuthUser, id: string, dueDate: Dat
   const published = await prisma.assignment.update({
     where: { id }, data: { published: true, dueDate, publishedAt: assignment.publishedAt ?? new Date() }, include: { ...withQuestions, course: { select: { title: true } } },
   });
-  // Changing the due date later is not new work, so nobody is told twice.
   if (!assignment.published) {
     await notifyEnrolled(published.courseId, id, templates.newAssignment(published.title, published.course.title, dueDate));
     await audit({ schoolId: user.schoolId, actorId: user.id, action: 'ASSIGNMENT_PUBLISHED', entityType: 'Assignment', entityId: id, detail: { title: published.title } });
+  } else if (assignment.dueDate?.getTime() !== dueDate.getTime()) {
+    await notifyEnrolled(published.courseId, id, templates.dueDateChanged(published.title, published.course.title, dueDate));
   }
   return published;
 }

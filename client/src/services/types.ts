@@ -247,6 +247,7 @@ export interface Payment {
   amount: number;
   amountReceived: number | null;
   planName: string;
+  planNameSw: string;
   status: 'PENDING' | 'VERIFIED' | 'FAILED';
   failureReason: string | null;
   receiptNumber: string | null;

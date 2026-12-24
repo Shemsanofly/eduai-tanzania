@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient, type UseQueryOptions } from '@tanstack/react-query';
 import axios from 'axios';
+import { useRef } from 'react';
 import { useToast } from '@/contexts/ToastContext';
 import { useUser } from '@/contexts/AuthContext';
 import { api, downloadFile } from '@/services/api';
@@ -15,6 +16,7 @@ interface Call {
   path: string;
   body?: unknown;
 }
+const keyOf = ({ method = 'post', path }: Call) => `${method} ${path}`;
 
 /**
  * Changes something through the REST API. Everything on screen is refreshed afterwards, because one action
@@ -23,8 +25,11 @@ interface Call {
 export function useAction<T = unknown>({ done, silent, onSuccess }: { done?: string; silent?: boolean; onSuccess?: (data: T, call: Call) => void } = {}) {
   const queries = useQueryClient();
   const toast = useToast();
-  return useMutation<T, unknown, Call>({
+  // A second click can arrive before the button is drawn as busy. The same request is then not sent twice.
+  const running = useRef(new Set<string>());
+  const mutation = useMutation<T, unknown, Call>({
     mutationFn: async ({ method = 'post', path, body }) => (await api.request<T>({ method, url: path, data: body })).data,
+    onSettled: (_data, _error, call) => void running.current.delete(keyOf(call)),
     onSuccess: (data, call) => {
       if (done) toast.success(done);
       onSuccess?.(data, call);
@@ -36,6 +41,12 @@ export function useAction<T = unknown>({ done, silent, onSuccess }: { done?: str
       if (axios.isAxiosError(error) && error.response?.status === 409) void queries.invalidateQueries();
     },
   });
+  const mutate: typeof mutation.mutate = (call, options) => {
+    if (running.current.has(keyOf(call))) return;
+    running.current.add(keyOf(call));
+    mutation.mutate(call, options);
+  };
+  return { ...mutation, mutate };
 }
 
 export function useDownload() {

@@ -42,7 +42,7 @@ export function ProfilePage() {
       <Section title={t('profile.details')}>
         <form onSubmit={submit} className="panel grid gap-5 p-5 sm:grid-cols-2 sm:p-6">
           <Input name="fullName" label={t('field.fullName')} defaultValue={user.fullName} minLength={2} autoComplete="name" />
-          <Input label={t('field.email')} defaultValue={user.email} disabled hint={t('profile.emailFixed')} />
+          <Input label={t('field.email')} defaultValue={user.email} disabled hint={t(user.school ? 'profile.emailFixed' : 'profile.emailFixedParent')} />
           <Input name="phone" type="tel" label={t('auth.phone')} optional defaultValue={user.phone ?? ''} placeholder="0754 123 456" autoComplete="tel" />
           <Select key={user.language} name="language" label={t('common.language')} defaultValue={user.language}><option value="EN">{t('language.EN')}</option><option value="SW">{t('language.SW')}</option></Select>
           {user.schoolAdmin && <Input name="position" label={t('auth.position')} defaultValue={user.schoolAdmin.position} />}

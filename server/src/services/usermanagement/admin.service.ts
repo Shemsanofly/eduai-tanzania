@@ -78,17 +78,17 @@ async function ownUser(adminId: string, schoolId: string, userId: string) {
 const isOperator = async (userId: string) => (await prisma.schoolAdmin.count({ where: { userId, platformOperator: true, user: { role: 'SCHOOL_ADMIN' } } })) > 0;
 
 /** Corrects what was typed wrong at registration, or moves a student up a form. */
-export async function updateUser(adminId: string, schoolId: string, userId: string, { fullName, form, regNo }: UserChanges) {
+export async function updateUser(adminId: string, schoolId: string, userId: string, { fullName, email, form, regNo }: UserChanges) {
   const before = await prisma.user.findFirst({ where: { id: userId, schoolId }, include: { student: true } });
   if (!before) throw notFound('The user');
   if (userId !== adminId) await ownUser(adminId, schoolId, userId);
   if (!before.student && (form !== undefined || regNo !== undefined)) throw badRequest('VALIDATION_FAILED', 'Only students have a form and a registration number.');
   const user = await creatingAccount(() =>
     prisma.user.update({
-      where: { id: userId }, data: { fullName, ...(before.student ? { student: { update: { form, regNo } } } : {}) },
-      select: { id: true, fullName: true, student: { select: { form: true, regNo: true } } },
+      where: { id: userId }, data: { fullName, email, ...(before.student ? { student: { update: { form, regNo } } } : {}) },
+      select: { id: true, fullName: true, email: true, student: { select: { form: true, regNo: true } } },
     }));
-  await audit({ schoolId, actorId: adminId, action: 'USER_UPDATED', entityType: 'User', entityId: userId, detail: { from: { fullName: before.fullName, form: before.student?.form, regNo: before.student?.regNo } } });
+  await audit({ schoolId, actorId: adminId, action: 'USER_UPDATED', entityType: 'User', entityId: userId, detail: { from: { fullName: before.fullName, email: before.email, form: before.student?.form, regNo: before.student?.regNo } } });
   return user;
 }
 

@@ -14,6 +14,10 @@ export const templates = {
     titleEn: 'New work to do', titleSw: 'Kazi mpya',
     bodyEn: `"${title}" in ${course} is due on ${day(due)}.`, bodySw: `"${title}" ya ${course} inatakiwa kabla ya ${day(due)}.`,
   }),
+  dueDateChanged: (title: string, course: string, due: Date): Bilingual => ({
+    titleEn: 'New due date', titleSw: 'Tarehe mpya ya mwisho',
+    bodyEn: `"${title}" in ${course} is now due on ${day(due)}.`, bodySw: `"${title}" ya ${course} sasa inatakiwa kabla ya ${day(due)}.`,
+  }),
   recommendationReview: (student: string, course: string): Bilingual => ({
     titleEn: 'Recommendation to review', titleSw: 'Pendekezo la kuhakiki',
     bodyEn: `The AI engine drafted a study plan for ${student} in ${course}.`, bodySw: `Injini ya AI imeandaa mpango wa kujisomea wa ${student} katika ${course}.`,

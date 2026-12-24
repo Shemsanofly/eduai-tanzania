@@ -9,6 +9,7 @@ import { Badge, Button, ButtonLink, EmptyState, Loaded, PageHeader, Panel, Premi
 import { useToast } from '@/contexts/ToastContext';
 import { useUser } from '@/contexts/AuthContext';
 import { useAction, useApi, useDownload, useSubscription } from '@/hooks/useApi';
+import { drafts } from '@/services/drafts';
 import { inline, useI18n, type TextKey } from '@/i18n';
 import type { Activity, Assignment, Attempt, CourseHistory, Question, Recommendation } from '@/services/types';
 
@@ -16,13 +17,15 @@ import type { Activity, Assignment, Attempt, CourseHistory, Question, Recommenda
 export function TakeAssignment({ assignment }: { assignment: Assignment }) {
   const { t, time, n } = useI18n();
   const navigate = useNavigate();
-  const [answers, setAnswers] = useState<Record<string, string>>({});
   const [confirming, setConfirming] = useState(false);
   const submit = useAction<{ attempt: { id: string }; recommendation: { status: string } }>({
-    onSuccess: ({ attempt, recommendation }) => void navigate(`/app/attempts/${attempt.id}`, { replace: true, state: { recommendation: recommendation.status } }),
+    onSuccess: ({ attempt, recommendation }) => { drafts.remove(draft); void navigate(`/app/attempts/${attempt.id}`, { replace: true, state: { recommendation: recommendation.status } }); },
   });
   const attempts = assignment.attempts ?? [];
   const left = assignment.maxAttempts - attempts.length;
+  const draft = `${useUser().id}.${assignment.id}.${attempts.length}`;
+  const [answers, setAnswers] = useState(() => drafts.read(draft));
+  const answer = (id: string, value: string) => setAnswers((all) => { const next = { ...all, [id]: value }; drafts.write(draft, next); return next; });
   const closed = !!assignment.dueDate && new Date(assignment.dueDate) < new Date();
   const answered = assignment.questions.filter((q) => answers[q.id]?.trim()).length;
 
@@ -42,7 +45,7 @@ export function TakeAssignment({ assignment }: { assignment: Assignment }) {
       {closed || left <= 0 ? <Panel><p className="text-muted">{t(closed ? 'quiz.closed' : 'quiz.noAttempts')}</p></Panel> : (
         <form onSubmit={(e) => { e.preventDefault(); setConfirming(true); }}>
           <ol className="space-y-5">
-            {assignment.questions.map((q, i) => <li key={q.id} className="panel p-5 sm:p-6"><QuestionInput question={q} number={i + 1} value={answers[q.id] ?? ''} onChange={(v) => setAnswers((all) => ({ ...all, [q.id]: v }))} /></li>)}
+            {assignment.questions.map((q, i) => <li key={q.id} className="panel p-5 sm:p-6"><QuestionInput question={q} number={i + 1} value={answers[q.id] ?? ''} onChange={(v) => answer(q.id, v)} /></li>)}
           </ol>
           <div className="sticky bottom-0 -mx-4 mt-6 flex items-center justify-between gap-4 border-t border-line bg-paper px-4 py-4 sm:mx-0 sm:px-0">
             <span className="text-[15px] text-muted" aria-live="polite">{t('quiz.answered', { done: answered, total: assignment.questions.length })}</span>

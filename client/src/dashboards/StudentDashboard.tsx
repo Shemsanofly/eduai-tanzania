@@ -44,7 +44,7 @@ export default function StudentDashboard() {
                   <Rows>
                     {courses.map((c) => (
                       <li key={c.courseId}>
-                        <Link to={`/app/courses/${c.courseId}`} className="grid grid-cols-[minmax(0,1fr)_7.5rem] gap-x-4 gap-y-2 px-5 py-4 hover:bg-teal-wash/50">
+                        <Link to={`/app/courses/${c.courseId}`} className="grid grid-cols-[minmax(0,1fr)_minmax(7.5rem,auto)] gap-x-4 gap-y-2 px-5 py-4 hover:bg-teal-wash/50">
                           <span className="font-semibold text-navy">{c.title}</span>
                           <span className="text-right text-[15px] tabular-nums">{percent(c.average)}</span>
                           <div className="self-center"><Progress value={c.progress} label={`${t('common.progress')}: ${c.title}`} /></div>

@@ -1,9 +1,10 @@
-import { FlaskConical, Plus, Send, Sparkles, Trash2 } from 'lucide-react';
+import { CalendarClock, FlaskConical, Plus, Send, Sparkles, Trash2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ConfirmDialog, Dialog, FormButtons } from '@/components/Dialog';
+import { LeaveGuard } from '@/components/LeaveGuard';
 import { useReadableAnswer, Verdict } from '@/components/Questions';
-import { Badge, Button, EmptyState, FormError, Input, Loaded, PageHeader, Panel, Rows, Section, Select, TextArea } from '@/components/ui';
+import { Badge, Button, EmptyState, FormError, Input, Loaded, NumberInput, PageHeader, Panel, Rows, Section, Select, TextArea } from '@/components/ui';
 import { useUser } from '@/contexts/AuthContext';
 import { useAction, useApi } from '@/hooks/useApi';
 import { useI18n } from '@/i18n';
@@ -34,10 +35,12 @@ function Editor({ assignment }: { assignment: Assignment }) {
   const state = workState(assignment);
   const needsApproval = assignment.source === 'AI' && !assignment.approvedAt;
   const base = `/assignments/${assignment.id}`;
+  // The server keeps the old questions when none are sent, so removing all of them cannot be saved.
+  const emptied = !questions.length && assignment.questions.length > 0;
 
-  const save = useAction({ silent: true, done: t('workForm.savedDraft'), onSuccess: () => setDirty(false) });
+  const save = useAction({ silent: true, done: t(assignment.published ? 'common.saved' : 'workForm.savedDraft'), onSuccess: () => setDirty(false) });
   const approve = useAction({ done: t('workForm.approved') });
-  const remove = useAction({ done: t('common.deleted'), onSuccess: () => void navigate(`/app/courses/${assignment.courseId}?tab=work`) });
+  const remove = useAction({ done: t('common.deleted'), onSuccess: () => void navigate(`/app/courses/${assignment.courseId}?tab=work`, { state: { discard: true } }) });
   const set = (key: keyof typeof fields) => (e: { target: { value: string } }) => { setFields((f) => ({ ...f, [key]: e.target.value })); setDirty(true); };
   const change = (key: string, changes: Partial<Draft>) => { setQuestions((all) => all.map((q) => (q.key === key ? { ...q, ...changes } : q))); setDirty(true); };
   const add = () => { setQuestions((all) => [...all, { key: `new-${(newKey += 1)}`, type: 'MULTIPLE_CHOICE', text: '', options: ['', '', ''], topic: fields.topic, marks: 1, answerKey: '0', explanation: '' }]); setDirty(true); };
@@ -52,6 +55,7 @@ function Editor({ assignment }: { assignment: Assignment }) {
         <>
           {needsApproval && <Button icon={Sparkles} disabled={dirty || !questions.length} busy={approve.isPending} onClick={() => approve.mutate({ path: `${base}/approve` })}>{t('workForm.approve')}</Button>}
           {!assignment.published && !needsApproval && <Button icon={Send} disabled={dirty || !questions.length} onClick={() => setDialog('publish')}>{t('workForm.publish')}</Button>}
+          {assignment.published && <Button variant="outline" icon={CalendarClock} onClick={() => setDialog('publish')}>{t('workForm.moveDue')}</Button>}
           {!locked && <Button variant="dangerQuiet" icon={Trash2} onClick={() => setDialog('delete')}>{t('common.delete')}</Button>}
         </>
       }>
@@ -85,10 +89,11 @@ function Editor({ assignment }: { assignment: Assignment }) {
       )}
       <div className="sticky bottom-0 -mx-4 mt-6 space-y-3 border-t border-line bg-paper px-4 py-4 sm:mx-0 sm:px-0">
         <FormError error={save.error} />
-        <div className="flex items-center justify-between gap-4"><span className="text-[15px] text-muted" aria-live="polite">{dirty && t('workForm.unsaved')}</span><Button type="submit" busy={save.isPending} disabled={!dirty}>{t('common.save')}</Button></div>
+        <div className="flex items-center justify-between gap-4"><span className="text-[15px] text-muted" aria-live="polite">{emptied ? t('workForm.needOne') : dirty && t('workForm.unsaved')}</span><Button type="submit" busy={save.isPending} disabled={!dirty || emptied}>{t('common.save')}</Button></div>
       </div>
-      <Dialog open={dialog === 'publish'} onClose={() => setDialog(null)} title={t('workForm.publishTitle', { title: assignment.title })} description={t('workForm.publishBody')}><Publish id={assignment.id} onClose={() => setDialog(null)} /></Dialog>
+      <Dialog open={dialog === 'publish'} onClose={() => setDialog(null)} title={assignment.published ? t('workForm.moveDue') : t('workForm.publishTitle', { title: assignment.title })} description={t(assignment.published ? 'workForm.moveDueBody' : 'workForm.publishBody')}><Publish assignment={assignment} onClose={() => setDialog(null)} /></Dialog>
       <ConfirmDialog open={dialog === 'delete'} onClose={() => setDialog(null)} title={t('workForm.deleteTitle', { title: assignment.title })} body={t('workForm.deleteBody')} confirm={t('common.delete')} busy={remove.isPending} onConfirm={() => remove.mutate({ method: 'delete', path: base })} />
+      <LeaveGuard when={dirty} />
     </form>
   );
 }
@@ -109,17 +114,17 @@ export function SubmissionList({ items }: { items: Submission[] }) {
   );
 }
 
-function Publish({ id, onClose }: { id: string; onClose: () => void }) {
+function Publish({ assignment, onClose }: { assignment: Assignment; onClose: () => void }) {
   const { t } = useI18n();
-  // Seven days from now, in the local form a datetime-local field expects.
-  const [due, setDue] = useState(() => { const d = new Date(Date.now() + 7 * 86_400_000); d.setHours(20, 0, 0, 0); return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16); });
-  const publish = useAction({ silent: true, done: t('workForm.published'), onSuccess: onClose });
+  // The date it has, or seven days from now, in the local form a datetime-local field expects.
+  const [due, setDue] = useState(() => { const d = new Date(assignment.dueDate ?? Date.now() + 7 * 86_400_000); if (!assignment.dueDate) d.setHours(20, 0, 0, 0); return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16); });
+  const publish = useAction({ silent: true, done: t(assignment.published ? 'workForm.dueMoved' : 'workForm.published'), onSuccess: onClose });
   return (
     // The dialog sits inside the editor's form in React's tree, so the event must stop here.
-    <form className="space-y-5" onSubmit={(e) => { e.preventDefault(); e.stopPropagation(); publish.mutate({ path: `/assignments/${id}/publish`, body: { dueDate: new Date(due).toISOString() } }); }}>
+    <form className="space-y-5" onSubmit={(e) => { e.preventDefault(); e.stopPropagation(); publish.mutate({ path: `/assignments/${assignment.id}/publish`, body: { dueDate: new Date(due).toISOString() } }); }}>
       <FormError error={publish.error} />
       <Input type="datetime-local" label={t('workForm.due')} value={due} onChange={(e) => setDue(e.target.value)} />
-      <FormButtons onCancel={onClose}><Button type="submit" icon={Send} busy={publish.isPending}>{t('workForm.publish')}</Button></FormButtons>
+      <FormButtons onCancel={onClose}><Button type="submit" icon={assignment.published ? undefined : Send} busy={publish.isPending}>{t(assignment.published ? 'common.save' : 'workForm.publish')}</Button></FormButtons>
     </form>
   );
 }
@@ -138,7 +143,7 @@ function QuestionEditor({ question: q, number, onChange, onRemove }: { question:
       <div className="grid gap-4 sm:grid-cols-[2fr_2fr_1fr]">
         <Select label={t('workForm.questionType')} value={q.type} onChange={(e) => { const type = e.target.value as QuestionType; onChange({ type, answerKey: firstAnswer[type], options: type === 'MULTIPLE_CHOICE' ? ['', '', ''] : [] }); }}>{types.map((type) => <option key={type} value={type}>{t(`workForm.type.${type}`)}</option>)}</Select>
         <Input label={t('common.topic')} value={q.topic} onChange={(e) => onChange({ topic: e.target.value })} />
-        <Input label={t('workForm.marks')} type="number" min={1} max={100} value={q.marks} onChange={(e) => onChange({ marks: Number(e.target.value) })} />
+        <NumberInput label={t('workForm.marks')} min={1} max={100} value={q.marks} onChange={(marks) => onChange({ marks })} />
       </div>
       {q.type === 'MULTIPLE_CHOICE' && (
         <fieldset>

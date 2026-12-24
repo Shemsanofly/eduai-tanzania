@@ -314,7 +314,7 @@ export function PlanList({ plans }: { plans: LessonPlan[] }): ReactNode {
         <li key={plan.id}>
           <Link to={`/app/lesson-plans/${plan.id}`} className="flex flex-wrap items-center gap-3 px-5 py-3.5 hover:bg-teal-wash/50">
             <span className="flex-1"><span className="block font-semibold text-navy">{plan.topic}</span><span className="text-sm text-muted">{plan.course.title}, {t(`language.${plan.language}`)}, {date(plan.createdAt)}</span></span>
-            <Badge tone={plan.approved ? 'teal' : 'amber'}>{t(plan.approved ? 'workForm.approved' : 'plan.needsApproval')}</Badge>
+            <Badge tone={plan.approved ? 'teal' : 'amber'}>{t(plan.approved ? 'plan.approved' : 'plan.needsApproval')}</Badge>
           </Link>
         </li>
       ))}

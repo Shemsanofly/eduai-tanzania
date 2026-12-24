@@ -44,6 +44,9 @@ describe('user management', () => {
     expect(await prisma.student.findUniqueOrThrow({ where: { userId: student.id }, include: { user: true } })).toMatchObject({ form: 3, regNo: 'S77/1', user: { fullName: 'Asha J. Mushi' } });
     expect((await change({ regNo: other.student!.regNo })).body.error.code).toBe('REG_NO_IN_USE');
     expect((await as(admin).patch(`/admin/users/${teacher.id}`, { form: 3 })).status).toBe(400);
+    await change({ email: `new-${student.id}@school.example` }).expect(200);
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: student.id } })).email).toBe(`new-${student.id}@school.example`);
+    expect((await change({ email: teacher.email })).body.error.code).toBe('EMAIL_IN_USE');
     const elsewhere = await classroom();
     expect((await as(elsewhere.admin).patch(`/admin/users/${student.id}`, { fullName: 'No' })).status).toBe(404);
   });

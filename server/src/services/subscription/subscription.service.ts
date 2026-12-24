@@ -195,8 +195,15 @@ export async function currentSubscription(schoolId: string) {
   return { subscription, premium, gateway: { simulated: mobileMoneyGateway().simulated } };
 }
 
-export const paymentHistory = (schoolId: string) =>
-  prisma.payment.findMany({ where: { subscription: { schoolId } }, orderBy: { createdAt: 'desc' }, take: 100 });
+export async function paymentHistory(schoolId: string) {
+  const [payments, plans] = await Promise.all([
+    prisma.payment.findMany({ where: { subscription: { schoolId } }, orderBy: { createdAt: 'desc' }, take: 100 }),
+    prisma.subscriptionPlan.findMany({ select: { nameEn: true, nameSw: true } }),
+  ]);
+  // A payment keeps the name the plan had when it was paid. A plan renamed since then has no translation for it.
+  const inKiswahili = new Map(plans.map((plan) => [plan.nameEn, plan.nameSw]));
+  return payments.map((payment) => ({ ...payment, planNameSw: inKiswahili.get(payment.planName) ?? payment.planName }));
+}
 
 export async function ownPayment(admin: Admin, id: string) {
   const payment = await prisma.payment.findFirst({ where: { id, subscription: { schoolId: admin.schoolId } }, include: { subscription: { include: { school: true, plan: true } } } });

@@ -2,9 +2,11 @@ import type { QuestionType } from '../../generated/prisma/client.js';
 
 const plain = (value: string) => value.trim().toLowerCase().replace(/\s+/g, ' ').replace(/[.!?]+$/, '');
 
-/** Accepts "25", " 25.0 ", "1,200" and "TZS 40000". */
+const THOUSANDS = /^-?[1-9]\d{0,2}(,\d{3})+(\.\d+)?$/;
+/** Accepts "25", " 25.0 ", "1,200", "TZS 40000" and a decimal comma: "2,5". */
 function toNumber(value: string): number {
-  const cleaned = value.replace(/^\s*(tzs|tsh|sh)\.?\s*/i, '').replace(/,(?=\d{3}(\D|$))/g, '').trim();
+  const text = value.replace(/^\s*(tzs|tsh|sh)\.?\s*/i, '').trim();
+  const cleaned = THOUSANDS.test(text) ? text.replaceAll(',', '') : text.replace(/^(-?\d+),(\d+)$/, '$1.$2');
   return cleaned === '' ? Number.NaN : Number(cleaned);
 }
 

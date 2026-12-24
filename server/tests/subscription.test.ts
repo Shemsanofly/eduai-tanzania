@@ -87,7 +87,9 @@ describe('subscription payment', () => {
     expect(retry.body.subscription.status).toBe('PENDING_PAYMENT');
     await pin(admin, retry.body.payment.reference, 'PAY').expect(200);
     expect((await state(subscription.id)).status).toBe('ACTIVE');
-    expect((await as(admin).get('/payments')).body.payments).toHaveLength(2);
+    const { payments } = (await as(admin).get('/payments')).body;
+    expect(payments).toHaveLength(2);
+    expect(payments[0].planNameSw).toBe((await prisma.subscriptionPlan.findFirstOrThrow({ where: { nameEn: payments[0].planName } })).nameSw);
   });
 
   it('times out when nobody answers the PIN prompt', async () => {

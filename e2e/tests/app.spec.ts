@@ -48,6 +48,21 @@ test('a wrong password is refused, and private pages ask for sign-in first', asy
   await expect(page).toHaveURL(/\/login$/);
 });
 
+test('the next person at the same computer starts on their own dashboard, and the tab is named after the page', async ({ page }) => {
+  await signIn(page, 'parent2');
+  await page.waitForURL('**/app');
+  await page.goto('/app/children');
+  await expect(page).toHaveTitle(/ \| EduAI Tanzania$/);
+  await page.locator('header button[aria-haspopup=menu]').last().click();
+  await page.getByRole('menuitem').last().click();
+  await expect(page).toHaveURL(/\/login$/);
+  await page.locator('input[type=email]').fill('teacher2@eduai.example');
+  await page.locator('input[type=password]').fill('Elimu2026!');
+  await page.locator('form button[type=submit]').click();
+  await expect(page).toHaveURL(/\/app$/);
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Joseph');
+});
+
 const pages: Record<string, string[]> = {
   student: ['/app', '/app/courses', '/app/progress', '/app/recommendations', '/app/tutor', '/app/reports', '/app/profile'],
   teacher: ['/app', '/app/courses', '/app/studio', '/app/reviews', '/app/reviews?tab=alerts', '/app/messages'],

@@ -109,12 +109,20 @@ test('Process 2: a teacher registers, is approved, uploads material and publishe
   await expect(page.getByRole('button', { name: 'Publish' })).toHaveCount(0);
 
   await page.getByLabel('Title').fill('Equations check');
+  await nav(page, 'Courses');
+  await dialogOf(page).getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.getByLabel('Title')).toHaveValue('Equations check');
   await page.getByRole('button', { name: 'Save changes' }).click();
   await toast(page, 'Draft saved');
   await page.getByRole('button', { name: 'Approve' }).click();
   await page.getByRole('button', { name: 'Publish' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Publish' }).click();
   await toast(page, 'Published. Students have been notified.');
+  await page.getByRole('button', { name: 'Change due date' }).click();
+  await dialogOf(page).getByLabel('Due date and time').fill(`${new Date().getFullYear() + 1}-11-20T15:00`);
+  await dialogOf(page).getByRole('button', { name: 'Save' }).click();
+  await toast(page, 'Due date changed.');
+  await expect(page.getByText(/^Due 20 Nov/)).toBeVisible();
 
   await nav(page, 'AI planner');
   await page.getByRole('tab', { name: 'Lesson plan' }).click();
@@ -266,6 +274,12 @@ test('School office: the administrator corrects a name and gives a parent a new 
   await toast(admin, 'Details saved');
   await expect(admin.getByRole('row').filter({ hasText: 'Tumaini J. Mbwambo' }).first()).toContainText('Form 3');
 
+  await admin.getByRole('button', { name: 'More actions for Tumaini J. Mbwambo' }).click();
+  await admin.getByRole('menuitem', { name: 'New parent code' }).click();
+  await expect(dialogOf(admin).locator('code')).not.toHaveText(codes.link);
+  await dialogOf(admin).getByRole('button', { name: 'Close' }).last().click();
+  await expect(admin.getByRole('button', { name: 'More actions for Tumaini J. Mbwambo' })).toBeFocused();
+
   await admin.getByRole('button', { name: 'More actions for Joseph Mbwambo' }).click();
   await expect(admin.getByRole('menuitem')).toHaveCount(1);
   await admin.getByRole('menuitem', { name: 'Reset password' }).click();
@@ -290,8 +304,11 @@ async function failQuiz(page: Page, title: string) {
   for (const input of await page.locator('main form').getByRole('textbox').all()) await input.fill('999');
   for (const group of await page.locator('main form fieldset').all()) {
     const options = group.getByRole('radio');
-    if (await options.count()) await options.last().check({ force: true });
+    if (await options.count()) await options.last().check();
   }
+  const answered = await page.getByText(/answered/).innerText();
+  await page.reload();
+  await expect(page.getByText(/answered/)).toHaveText(answered);
   await page.getByRole('button', { name: 'Hand in' }).click();
   await dialogOf(page).getByRole('button', { name: 'Hand in' }).click();
   await expect(page).toHaveURL(/\/app\/attempts\//);

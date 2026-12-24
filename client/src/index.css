@@ -25,6 +25,8 @@
 
 @layer base {
   html {
+    /* Focused fields must not hide behind the fixed header or the bar with the save button. */
+    scroll-padding: 5rem 0 6rem;
     -webkit-text-size-adjust: 100%;
     scroll-behavior: smooth;
   }

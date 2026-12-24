@@ -37,7 +37,7 @@ export default function TeacherDashboard() {
               </Section>
               <Section title={t('teacher.recent')}>
                 {recent.length ? (
-                  <Rows>{recent.map((r) => <li key={r.id}><Link to={`/app/attempts/${r.id}`} className="flex items-center gap-4 px-5 py-3 hover:bg-teal-wash/50"><span className="min-w-0 flex-1"><span className="block font-medium text-navy">{r.student}</span><span className="block truncate text-sm text-muted">{r.assignment.title}, {time(r.submittedAt)}</span></span>{r.status === 'SUBMITTED' ? <Badge tone="amber">{t('teacher.mark')}</Badge> : <span className="numeral text-lg font-semibold text-navy">{percent(r.score)}</span>}</Link></li>)}</Rows>
+                  <Rows>{recent.map((r) => <li key={r.id}><Link to={`/app/attempts/${r.id}`} className="flex items-center gap-4 px-5 py-3 hover:bg-teal-wash/50"><span className="min-w-0 flex-1"><span className="block font-medium text-navy">{r.student}</span><span className="block truncate text-sm text-muted">{r.assignment.title}</span><span className="block text-sm text-muted">{time(r.submittedAt)}</span></span>{r.status === 'SUBMITTED' ? <Badge tone="amber">{t('teacher.mark')}</Badge> : <span className="numeral text-lg font-semibold text-navy">{percent(r.score)}</span>}</Link></li>)}</Rows>
                 ) : <Panel><p className="text-muted">{t('teacher.noRecent')}</p></Panel>}
               </Section>
               <Section title={t('courses.mine')}>

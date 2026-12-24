@@ -18,12 +18,14 @@ export function LoginPage() {
   const { t } = useI18n();
   const { user, signIn } = useAuth();
   const navigate = useNavigate();
-  const from = (useLocation().state as { from?: string } | null)?.from ?? '/app';
+  const left = useLocation().state as { from?: string; by?: string | null } | null;
+  // Somebody else's page may not exist for this person, so only its own reader goes back to it.
+  const pageOf = (id: string) => (left?.from && (!left.by || left.by === id) ? left.from : '/app');
   const login = useMutation({
     mutationFn: async (body: Record<string, string>) => (await api.post<SessionPayload>('/auth/login', body)).data,
-    onSuccess: (session) => { signIn(session); void navigate(from, { replace: true }); },
+    onSuccess: (session) => { signIn(session); void navigate(pageOf(session.user.id), { replace: true }); },
   });
-  if (user) return <Navigate to={from} replace />;
+  if (user) return <Navigate to={pageOf(user.id)} replace />;
   return (
     <AuthLayout title={t('auth.loginTitle')} intro={<>{t('auth.noAccount')} <Link to="/register" className="font-semibold text-teal-dark underline underline-offset-2">{t('auth.register')}</Link></>}>
       <form className="space-y-5" onSubmit={(e) => login.mutate(values(e))}>
@@ -49,6 +51,7 @@ export function RegisterPage() {
   const [params, setParams] = useSearchParams();
   const kind = kinds.find((k) => k.id === params.get('as'))?.id ?? 'student';
   const [tags, setTags] = useState<string[]>([]);
+  const [noSubject, setNoSubject] = useState(false);
   const register = useMutation({
     mutationFn: async (body: object) => (await api.post<SessionPayload | { status: 'PENDING' }>(`/auth/register/${kind}`, body)).data,
     onSuccess: (result) => {
@@ -67,9 +70,10 @@ export function RegisterPage() {
   }
   const submit = (event: FormEvent<HTMLFormElement>) => {
     const { kind: _kind, ...body } = values(event);
+    if (kind === 'teacher' && !tags.length) { setNoSubject(true); return; }
     register.mutate({ ...body, language, ...(kind === 'student' ? { interests: tags } : kind === 'teacher' ? { subjects: tags } : {}) });
   };
-  const choose = (next: Kind) => { register.reset(); setTags([]); setParams({ as: next }, { replace: true }); };
+  const choose = (next: Kind) => { register.reset(); setTags([]); setNoSubject(false); setParams({ as: next }, { replace: true }); };
 
   return (
     <AuthLayout wide title={t('auth.registerTitle')} intro={<>{t('auth.haveAccount')} <Link to="/login" className="font-semibold text-teal-dark underline underline-offset-2">{t('auth.login')}</Link></>}>
@@ -106,11 +110,12 @@ export function RegisterPage() {
           <Input name="email" type="email" label={t('field.email')} autoComplete="email" />
           <Input name="password" type="password" label={t('auth.password')} hint={t('auth.passwordHint')} minLength={8} autoComplete="new-password" />
           {kind === 'student' && <TagInput label={t('auth.interests')} hint={t('auth.interestsHint')} optional wrapper="sm:col-span-2" value={tags} onChange={setTags} />}
-          {kind === 'teacher' && <TagInput label={t('auth.subjects')} wrapper="sm:col-span-2" value={tags} onChange={setTags} />}
+          {kind === 'teacher' && <TagInput label={t('auth.subjects')} wrapper="sm:col-span-2" value={tags} onChange={(next) => { setTags(next); setNoSubject(false); }} />}
         </div>
         <div className="mt-6 space-y-5">
           <FormError error={register.error} />
-          <Button type="submit" busy={register.isPending} disabled={kind === 'teacher' && !tags.length} className="w-full sm:w-auto">{t('auth.create')}</Button>
+          {noSubject && <p role="alert" className="rounded-md bg-brick-wash px-3.5 py-3 text-[15px] text-[#8a2f1f]">{t('auth.needSubject')}</p>}
+          <Button type="submit" busy={register.isPending} className="w-full sm:w-auto">{t('auth.create')}</Button>
         </div>
       </form>
     </AuthLayout>

@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { env } from '../src/config/env.js';
 import { signAccessToken } from '../src/utils/tokens.js';
 import { answersFor, app, as, classroom, createQuiz, createStudent, prisma, RIGHT } from './helpers.js';
+import { getLearningHistory } from '../src/persistence/performance.repository.js';
 import { addDays } from '../src/utils/numbers.js';
 
 const nextWeek = () => addDays(new Date(), 7).toISOString();
@@ -128,6 +129,21 @@ describe('assignments and quizzes', () => {
 });
 
 describe('AI drafts', () => {
+  it('moves the due date of published work, tells the students and forgets that it was missed', async () => {
+    const { teacher, student, course } = await classroom();
+    await prisma.enrollment.updateMany({ where: { courseId: course.id }, data: { createdAt: addDays(new Date(), -7) } });
+    const quiz = await createQuiz(course.id, { dueDate: addDays(new Date(), -1) });
+    const missed = async () => (await getLearningHistory(student.id, course.id))[0]!.missed.length;
+    const told = () => prisma.notification.findMany({ where: { userId: student.id } });
+    expect(await missed()).toBe(1);
+    const dueDate = nextWeek();
+    await as(teacher).post(`/assignments/${quiz.id}/publish`, { dueDate }).expect(200);
+    expect((await told()).map((x) => x.titleEn)).toEqual(['New due date']);
+    expect(await missed()).toBe(0);
+    await as(teacher).post(`/assignments/${quiz.id}/publish`, { dueDate }).expect(200);
+    expect(await told()).toHaveLength(1);
+  });
+
   it('generates a labelled quiz draft that cannot be published before approval', async () => {
     const { teacher, course } = await classroom();
     const draft = await as(teacher).post(`/courses/${course.id}/quiz-draft`, { topic: 'Quadratic equations', language: 'EN', count: 4 });

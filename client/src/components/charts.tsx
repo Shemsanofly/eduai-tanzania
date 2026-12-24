@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from 'react';
+import { useMemo, useSyncExternalStore, type ReactNode } from 'react';
 import { useReducedMotion } from 'framer-motion';
 import { Bar, BarChart, CartesianGrid, LabelList, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis, type TooltipContentProps } from 'recharts';
 import { useI18n } from '@/i18n';
@@ -83,18 +83,23 @@ export function UsageLines({ rows, series, label }: { rows: { day: string; [key:
   );
 }
 
+const PHONE = '(max-width: 639px)';
+const useNarrow = () => useSyncExternalStore((changed) => { const query = window.matchMedia(PHONE); query.addEventListener('change', changed); return () => query.removeEventListener('change', changed); }, () => window.matchMedia(PHONE).matches);
+
+/** One bar per name. On a phone the bars lie down, because long names do not fit side by side. */
 export function Columns({ data, label, unit }: { data: { name: string; value: number }[]; label: string; unit: string }) {
   const { t } = useI18n();
   const still = useReducedMotion() ?? false;
+  const narrow = useNarrow();
   if (!data.length) return <p className="text-muted">{t('report.noResults')}</p>;
   return (
-    <Figure label={label} height={240} head={[t('common.name'), unit]} rows={data.map((d) => [d.name, d.value])}>
-      <BarChart data={data} margin={{ top: 22, right: 4, left: 4, bottom: 0 }}>
-        <XAxis dataKey="name" {...axis} interval={0} />
-        <YAxis hide allowDecimals={false} />
+    <Figure label={label} height={narrow ? data.length * 48 + 8 : 240} head={[t('common.name'), unit]} rows={data.map((d) => [d.name, d.value])}>
+      <BarChart data={data} layout={narrow ? 'vertical' : 'horizontal'} margin={narrow ? { top: 0, right: 36, left: 0, bottom: 0 } : { top: 22, right: 4, left: 4, bottom: 0 }}>
+        {narrow ? <YAxis type="category" dataKey="name" width={112} {...axis} interval={0} /> : <XAxis dataKey="name" {...axis} interval={0} />}
+        {narrow ? <XAxis type="number" hide allowDecimals={false} /> : <YAxis hide allowDecimals={false} />}
         <Tooltip cursor={{ fill: '#f1ebdf99' }} content={(props) => <Tip {...(props as never as TooltipContentProps<number, string>)} title={(row) => String(row.name)} />} />
-        <Bar dataKey="value" name={unit} fill={SERIES[0]} radius={[4, 4, 0, 0]} maxBarSize={44} isAnimationActive={!still} animationDuration={600}>
-          <LabelList dataKey="value" position="top" fill="#17253d" fontSize={14} fontWeight={600} />
+        <Bar dataKey="value" name={unit} fill={SERIES[0]} radius={narrow ? [0, 4, 4, 0] : [4, 4, 0, 0]} maxBarSize={narrow ? 22 : 44} isAnimationActive={!still} animationDuration={600}>
+          <LabelList dataKey="value" position={narrow ? 'right' : 'top'} fill="#17253d" fontSize={14} fontWeight={600} />
         </Bar>
       </BarChart>
     </Figure>

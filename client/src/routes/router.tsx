@@ -1,6 +1,6 @@
 import { lazy, type ReactElement } from 'react';
 import { createBrowserRouter, Navigate, Outlet, useLocation, type RouteObject } from 'react-router-dom';
-import { Skeleton } from '@/components/ui';
+import { ErrorState, Skeleton } from '@/components/ui';
 import { useAuth, useUser } from '@/contexts/AuthContext';
 import { AppLayout } from '@/layouts/AppLayout';
 import { LoginPage, RegisterPage } from '@/pages/auth';
@@ -48,10 +48,11 @@ const PlatformSchoolsPage = page(admin, 'PlatformSchoolsPage');
 const SubscriptionPage = page(() => import('@/pages/SubscriptionPage'), 'SubscriptionPage');
 
 function RequireSignIn() {
-  const { user, checking } = useAuth();
+  const { user, checking, problem, retry, lastUserId } = useAuth();
   const location = useLocation();
   if (checking) return <div className="p-10"><Skeleton className="h-64" /></div>;
-  if (!user) return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />;
+  if (!user && problem) return <div className="mx-auto max-w-2xl p-6 sm:p-10"><ErrorState error={problem} retry={retry} /></div>;
+  if (!user) return <Navigate to="/login" replace state={{ from: location.pathname + location.search, by: lastUserId }} />;
   return <AppLayout key={user.id} />;
 }
 /** Hides pages that make no sense for a role. The API is what actually protects the data. */

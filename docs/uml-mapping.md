@@ -43,7 +43,7 @@ SubscriptionController are in `controllers/`, each with its service. AIEngine is
 | 22, 23 / 2.6, 2.7 | uploadMaterial, saveMaterial | `middleware/upload.ts`, `course/material.service.ts` `uploadMaterial` |
 | 24, 25 / 2.8, 2.9 | requestQuizDraft, generateQuiz | `course/assignment.service.ts` `requestQuizDraft`, `aiengine/generation.service.ts` `generateQuiz` |
 | 26 / 2.10 | editAndApprove | `updateAssignment`, `approveAssignment` |
-| 27 / 2.11 | publishAssignment(dueDate) | `publishAssignment` |
+| 27 / 2.11 | publishAssignment(dueDate) | `publishAssignment`; called again later, it moves the due date and tells the students |
 | 28, 29 / 2.12, 2.13 | notifyEnrolled, newAssignmentAlert | `publishAssignment` calls `notification.service.ts` `sendPush` |
 | accessDenied | | error `COURSE_NOT_ASSIGNED`, HTTP 403 |
 

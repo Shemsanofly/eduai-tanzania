@@ -9,6 +9,7 @@ import { LanguageSwitch } from '@/components/LanguageSwitch';
 import { NotificationBell } from '@/components/NotificationBell';
 import { Skeleton } from '@/components/ui';
 import { useAuth, useUser } from '@/contexts/AuthContext';
+import { useReturnFocus } from '@/hooks/usePage';
 import { useI18n } from '@/i18n';
 import { navigationFor } from '@/routes/navigation';
 
@@ -46,6 +47,7 @@ export function AppLayout() {
   const { pathname } = useLocation();
   const outlet = useOutlet();
   const [menuOpen, setMenuOpen] = useState(false);
+  const returnFocus = useReturnFocus(menuOpen);
   // Moving between two conversations is not a new page.
   const page = pathname.split('/').slice(0, 3).join('/') + (pathname.includes('/messages') ? '' : pathname);
   // The braces matter: newer browsers return a promise from scrollTo, and React would call it as a clean-up.
@@ -61,7 +63,7 @@ export function AppLayout() {
           {menuOpen && (
             <Radix.Portal forceMount>
               <Radix.Overlay asChild forceMount><motion.div className="fixed inset-0 z-50 bg-navy/55 lg:hidden" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }} /></Radix.Overlay>
-              <Radix.Content asChild forceMount aria-describedby={undefined}>
+              <Radix.Content asChild forceMount onCloseAutoFocus={returnFocus} aria-describedby={undefined}>
                 <motion.div className="fixed inset-y-0 left-0 z-50 w-[min(19rem,86vw)] lg:hidden" initial={{ x: '-100%' }} animate={{ x: 0 }} exit={{ x: '-100%' }} transition={{ type: 'tween', duration: 0.24, ease: 'easeOut' }}>
                   <Radix.Title className="sr-only">{t('nav.menu')}</Radix.Title>
                   <SideNav onNavigate={() => setMenuOpen(false)} />
@@ -88,7 +90,7 @@ export function AppLayout() {
             <Menu.Portal>
               <Menu.Content align="end" sideOffset={8} className="z-40 min-w-48 rounded-lg border border-line bg-white p-1.5 shadow-xl [&>*]:flex [&>*]:cursor-pointer [&>*]:items-center [&>*]:gap-2.5 [&>*]:rounded-md [&>*]:px-3 [&>*]:py-2.5 [&>*]:text-[15px] [&>*]:outline-none [&>*]:data-highlighted:bg-sand">
                 <Menu.Item onSelect={() => void navigate('/app/profile')}><UserRound className="size-4.5 text-muted" aria-hidden />{t('nav.profile')}</Menu.Item>
-                <Menu.Item onSelect={() => void signOut().then(() => navigate('/login'))}><LogOut className="size-4.5 text-muted" aria-hidden />{t('nav.logout')}</Menu.Item>
+                <Menu.Item onSelect={() => void signOut()}><LogOut className="size-4.5 text-muted" aria-hidden />{t('nav.logout')}</Menu.Item>
               </Menu.Content>
             </Menu.Portal>
           </Menu.Root>

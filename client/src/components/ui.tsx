@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom';
 import type { UseQueryResult } from '@tanstack/react-query';
 import { KangaMotif } from '@/components/Kanga';
 import { useUser } from '@/contexts/AuthContext';
+import { useHeadingFocus, usePageTitle } from '@/hooks/usePage';
 import { useI18n } from '@/i18n';
 import { errorText } from '@/services/error-text';
 import type { Risk } from '@/services/types';
@@ -117,6 +118,11 @@ export function TagInput({ label, hint, optional, wrapper, value, onChange }: La
     </Field>
   );
 }
+/** Keeps what is typed, so the field can be empty for a moment without turning into "0". */
+export function NumberInput({ value, onChange, ...rest }: Omit<ComponentProps<typeof Input>, 'type' | 'value' | 'onChange'> & { value: number; onChange: (value: number) => void }) {
+  const [text, setText] = useState(String(value));
+  return <Input type="number" {...rest} value={text} onChange={(e) => { setText(e.target.value); onChange(Number(e.target.value)); }} />;
+}
 export function FormError({ error }: { error: unknown }) {
   const i18n = useI18n();
   if (!error) return null;
@@ -129,10 +135,12 @@ export function FormError({ error }: { error: unknown }) {
 
 // ───────────── Structure ─────────────
 export function PageHeader({ title, children, actions }: { title: string; children?: ReactNode; actions?: ReactNode }) {
+  usePageTitle(title);
+  useHeadingFocus();
   return (
     <header className="mb-7 flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
       <div className="min-w-0">
-        <h1 className="text-[1.75rem] sm:text-[2rem]">{title}</h1>
+        <h1 tabIndex={-1} className="text-[1.75rem] outline-none sm:text-[2rem]">{title}</h1>
         {children && <div className="mt-1.5 max-w-2xl text-[15px] text-muted">{children}</div>}
       </div>
       {actions && <div className="flex flex-wrap gap-2.5">{actions}</div>}

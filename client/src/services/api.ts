@@ -19,6 +19,8 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
+export const isRefusal = (error: unknown) => axios.isAxiosError(error) && (error.response?.status === 401 || error.response?.status === 403);
+
 let refreshing: Promise<SessionPayload> | null = null;
 /** Many requests can fail at once when the token runs out. They all wait for one refresh. */
 export function refreshSession(): Promise<SessionPayload> {
@@ -40,7 +42,9 @@ api.interceptors.response.use(undefined, async (error: AxiosError) => {
   request.retried = true;
   try {
     await refreshSession();
-  } catch {
+  } catch (refreshError) {
+    // Without a network the session may still be good, so only a refusal ends it.
+    if (!isRefusal(refreshError)) throw refreshError;
     accessToken = null;
     onSessionEnd();
     throw error;

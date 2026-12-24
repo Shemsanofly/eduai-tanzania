@@ -45,7 +45,7 @@ describe('equation solver', () => {
 
 describe('grading', () => {
   it.each([
-    ['NUMERIC', '40000', 'TZS 40,000', true], ['NUMERIC', '0.5', '0.50', true], ['NUMERIC', '5', '', false], ['NUMERIC', '5', 'five', false],
+    ['NUMERIC', '40000', 'TZS 40,000', true], ['NUMERIC', '2.5', '2,5', true], ['NUMERIC', '0.75', '0,75', true], ['NUMERIC', '2.5', '25', false], ['NUMERIC', '1234567.5', '1,234,567.5', true], ['NUMERIC', '1.2', '1,2,3', false], ['NUMERIC', '0.5', '0.50', true], ['NUMERIC', '5', '', false], ['NUMERIC', '5', 'five', false],
     ['SHORT_ANSWER', 'nucleus|kiini', ' Kiini. ', true], ['SHORT_ANSWER', 'nucleus', '', false], ['TRUE_FALSE', 'true', 'false', false], ['WRITTEN', '', 'text', null],
   ] as const)('%s %s against %s', (type, answerKey, response, expected) => expect(checkAnswer({ type, answerKey }, response)).toBe(expected));
 });

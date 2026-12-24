@@ -2,10 +2,12 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Logo, Pindo } from '@/components/Kanga';
 import { LanguageSwitch } from '@/components/LanguageSwitch';
+import { usePageTitle } from '@/hooks/usePage';
 import { useI18n } from '@/i18n';
 
 export function AuthLayout({ title, intro, children, wide }: { title: string; intro?: ReactNode; children: ReactNode; wide?: boolean }) {
   const { t, language } = useI18n();
+  usePageTitle(title);
   return (
     <div className="grid min-h-dvh lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
       <aside className="on-navy relative hidden bg-navy lg:block">

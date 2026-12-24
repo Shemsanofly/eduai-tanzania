@@ -38,7 +38,7 @@ export const listUsersSchema = z.object({
   search: z.string().trim().max(100).optional(),
   page: z.coerce.number().int().min(1).default(1),
 });
-export const userChangesSchema = z.object({ fullName: text(120, 2), form, regNo }).partial();
+export const userChangesSchema = z.object({ fullName: text(120, 2), email, form, regNo }).partial();
 export const operatorResetSchema = z.object({ email });
 export const userStatusSchema = z.object({ status: z.enum(['ACTIVE', 'SUSPENDED']) });
 export const userRoleSchema = z.object({ role: z.enum(['TEACHER', 'SCHOOL_ADMIN']) });

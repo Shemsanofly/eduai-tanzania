@@ -5,7 +5,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { ConfirmDialog, Dialog, FormButtons } from '@/components/Dialog';
 import { Insights } from '@/components/Insights';
 import { Badge, Button, EmptyState, FormError, Input, Loaded, PageHeader, Pager, Panel, Rows, Section, Select, StatStrip, Table, TagInput } from '@/components/ui';
-import { useUser } from '@/contexts/AuthContext';
+import { useAuth, useUser } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import { useAction, useApi, useDownload } from '@/hooks/useApi';
 import { useI18n, type TextKey } from '@/i18n';
@@ -34,6 +34,7 @@ export function UsersPage() {
   const query = useApi<{ users: Person[]; total: number; page: number; pages: number }>(`/admin/users?${filters}`, { placeholderData: (previous) => previous });
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<Person | null>(null);
+  const [newCode, setNewCode] = useState<{ name: string; value: string } | null>(null);
   const [change, setChange] = useState<Change | null>(null);
   const [password, setPassword] = useState<{ name: string; value: string } | null>(null);
   const filter = (key: string, value: string) => { setPage(1); setParams((p) => { if (value) p.set(key, value); else p.delete(key); return p; }, { replace: true }); };
@@ -75,23 +76,21 @@ export function UsersPage() {
                     <td><Badge tone={statusTone[p.status]}>{t(`users.status.${p.status}`)}</Badge></td>
                     <td className="whitespace-nowrap">{p.lastLoginAt ? date(p.lastLoginAt) : t('users.never')}</td>
                     <td>
-                      {!mine && (
                         <div className="flex items-center gap-1">
-                          {!parent && p.status !== 'ACTIVE' && <Button small busy={setStatus.isPending && setStatus.variables?.path.includes(p.id)} onClick={() => activate(p)}>{t(p.status === 'PENDING' ? 'users.approve' : 'users.reactivate')}</Button>}
+                          {!mine && !parent && p.status !== 'ACTIVE' && <Button small busy={setStatus.isPending && setStatus.variables?.path.includes(p.id)} onClick={() => activate(p)}>{t(p.status === 'PENDING' ? 'users.approve' : 'users.reactivate')}</Button>}
                           <Menu.Root modal={false}>
                             <Menu.Trigger className="rounded-md p-2 text-muted hover:bg-sand hover:text-navy" aria-label={t('users.more', { name: p.fullName })}><Ellipsis className="size-5" /></Menu.Trigger>
                             <Menu.Portal>
                               <Menu.Content align="end" className="z-40 min-w-52 rounded-lg border border-line bg-white p-1.5 shadow-xl [&>*]:cursor-pointer [&>*]:rounded-md [&>*]:px-3 [&>*]:py-2.5 [&>*]:text-[15px] [&>*]:outline-none [&>*]:data-highlighted:bg-sand">
                                 {!parent && <Menu.Item onSelect={() => setEditing(p)}>{t('users.edit')}</Menu.Item>}
-                                {(p.role === 'TEACHER' || p.role === 'SCHOOL_ADMIN') && <Menu.Item onSelect={() => setChange({ person: p, kind: 'role' })}>{t(p.role === 'TEACHER' ? 'users.makeAdmin' : 'users.makeTeacher')}</Menu.Item>}
-                                {p.student && <Menu.Item onSelect={() => code.mutate({ path: `/admin/students/${p.id}/link-code` }, { onSuccess: (data) => toast.success(t('users.newCodeNote', { name: p.fullName, code: data.linkCode })) })}>{t('users.newCode')}</Menu.Item>}
-                                <Menu.Item onSelect={() => setChange({ person: p, kind: 'password' })}>{t('users.resetPassword')}</Menu.Item>
-                                {!parent && p.status !== 'SUSPENDED' && <Menu.Item className="text-brick" onSelect={() => setChange({ person: p, kind: 'suspend' })}>{t('users.suspend')}</Menu.Item>}
+                                {!mine && (p.role === 'TEACHER' || p.role === 'SCHOOL_ADMIN') && <Menu.Item onSelect={() => setChange({ person: p, kind: 'role' })}>{t(p.role === 'TEACHER' ? 'users.makeAdmin' : 'users.makeTeacher')}</Menu.Item>}
+                                {p.student && <Menu.Item onSelect={() => code.mutate({ path: `/admin/students/${p.id}/link-code` }, { onSuccess: (data) => setNewCode({ name: p.fullName, value: data.linkCode }) })}>{t('users.newCode')}</Menu.Item>}
+                                {!mine && <Menu.Item onSelect={() => setChange({ person: p, kind: 'password' })}>{t('users.resetPassword')}</Menu.Item>}
+                                {!mine && !parent && p.status !== 'SUSPENDED' && <Menu.Item className="text-brick" onSelect={() => setChange({ person: p, kind: 'suspend' })}>{t('users.suspend')}</Menu.Item>}
                               </Menu.Content>
                             </Menu.Portal>
                           </Menu.Root>
                         </div>
-                      )}
                     </td>
                   </tr>
                 );
@@ -107,15 +106,17 @@ export function UsersPage() {
         title={change ? t(titles[change.kind][0], { name: change.person.fullName }) : ''} body={change ? t(titles[change.kind][1]) : ''} confirm={change ? t(titles[change.kind][2]) : ''} />
       <Dialog open={!!editing} onClose={() => setEditing(null)} title={t('users.edit')}>{editing && <EditPerson person={editing} onClose={() => setEditing(null)} />}</Dialog>
       <TemporaryPassword password={password} onClose={() => setPassword(null)} />
+      <TemporaryPassword code password={newCode} onClose={() => setNewCode(null)} />
     </>
   );
 }
 
-function TemporaryPassword({ password, onClose }: { password: { name: string; value: string } | null; onClose: () => void }) {
+/** Something the server tells only once: it stays until the administrator closes it. */
+function TemporaryPassword({ password, onClose, code }: { password: { name: string; value: string } | null; onClose: () => void; code?: boolean }) {
   const { t } = useI18n();
   return (
-    <Dialog open={!!password} onClose={onClose} title={t('users.password')} description={password ? t('users.passwordNote', { name: password.name }) : undefined}>
-      <dl className="mb-6 rounded-md bg-sand p-4"><CodeValue label={t('users.password')} value={password?.value ?? ''} /></dl>
+    <Dialog open={!!password} onClose={onClose} title={t(code ? 'users.newCode' : 'users.password')} description={password ? t(code ? 'users.newCodeNote' : 'users.passwordNote', { name: password.name }) : undefined}>
+      <dl className="mb-6 rounded-md bg-sand p-4"><CodeValue label={t(code ? 'users.newCode' : 'users.password')} value={password?.value ?? ''} /></dl>
       <div className="flex justify-end"><Button onClick={onClose}>{t('common.close')}</Button></div>
     </Dialog>
   );
@@ -125,11 +126,13 @@ const FormOptions = () => { const { t } = useI18n(); return [1, 2, 3, 4, 5, 6].m
 
 function EditPerson({ person, onClose }: { person: Person; onClose: () => void }) {
   const { t } = useI18n();
-  const save = useAction({ silent: true, done: t('users.saved'), onSuccess: onClose });
+  const { user: me, setUser } = useAuth();
+  const save = useAction<{ user: { fullName: string; email: string } }>({ silent: true, done: t('users.saved'), onSuccess: ({ user }) => { if (me?.id === person.id) setUser({ ...me, fullName: user.fullName, email: user.email }); onClose(); } });
   return (
     <form className="space-y-4.5" onSubmit={(e: FormEvent<HTMLFormElement>) => { e.preventDefault(); save.mutate({ method: 'patch', path: `/admin/users/${person.id}`, body: Object.fromEntries(new FormData(e.currentTarget)) }); }}>
       <FormError error={save.error} />
       <Input name="fullName" label={t('field.fullName')} minLength={2} maxLength={120} defaultValue={person.fullName} />
+      <Input name="email" type="email" label={t('field.email')} defaultValue={person.email} />
       {person.student && <div className="grid grid-cols-2 gap-4"><Input name="regNo" label={t('field.regNo')} maxLength={40} defaultValue={person.student.regNo} /><Select name="form" label={t('common.formLabel')} defaultValue={person.student.form}><FormOptions /></Select></div>}
       <FormButtons onCancel={onClose}><Button type="submit" busy={save.isPending}>{t('common.save')}</Button></FormButtons>
     </form>
@@ -276,6 +279,7 @@ export function SchoolReportPage() {
   const query = useApi<{ report: SchoolReport }>('/reports/school');
   const terms = useApi<{ terms: { term: string; students: number; publishedAt: string }[] }>('/reports/terms');
   const download = useDownload();
+  const [term, setTerm] = useState<string | null>(null);
   const publish = useAction({ silent: true, done: t('schoolReport.published') });
   return (
     <>
@@ -295,10 +299,11 @@ export function SchoolReportPage() {
             <Section title={t('schoolReport.terms')}>
               <Panel>
                 <p className="mb-4 max-w-2xl">{t('schoolReport.termsBody')}</p>
-                <form className="flex flex-wrap items-end gap-3" onSubmit={(e: FormEvent<HTMLFormElement>) => { e.preventDefault(); publish.mutate({ path: '/reports/term', body: Object.fromEntries(new FormData(e.currentTarget)) }); }}>
+                <form className="flex flex-wrap items-end gap-3" onSubmit={(e: FormEvent<HTMLFormElement>) => { e.preventDefault(); setTerm(String(new FormData(e.currentTarget).get('term')).trim()); }}>
                   <Input name="term" label={t('schoolReport.term')} minLength={3} maxLength={40} defaultValue={`Term 2, ${new Date().getFullYear()}`} wrapper="w-full sm:w-64" /><Button type="submit" busy={publish.isPending}>{t('schoolReport.publish')}</Button>
                 </form>
                 <div className="mt-4"><FormError error={publish.error} /></div>
+                <ConfirmDialog open={term !== null} onClose={() => setTerm(null)} danger={false} busy={publish.isPending} title={t('schoolReport.confirmTitle', { term: term ?? '' })} body={t('schoolReport.confirmBody')} confirm={t('schoolReport.publish')} onConfirm={() => publish.mutate({ path: '/reports/term', body: { term } }, { onSettled: () => setTerm(null) })} />
                 {!!terms.data?.terms.length && <ul className="mt-5 divide-y divide-line border-t border-line">{terms.data.terms.map((x) => <li key={x.term} className="flex justify-between gap-4 py-3"><span className="font-semibold text-navy">{x.term}</span><span className="text-[15px] text-muted">{t('report.published', { date: date(x.publishedAt) })}</span></li>)}</ul>}
               </Panel>
             </Section>

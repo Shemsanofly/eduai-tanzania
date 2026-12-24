@@ -14,7 +14,7 @@ export const school = {
   'admin.usage.submissions': ['Work handed in', 'Kazi zilizowasilishwa'],
   'admin.usage.tutorQuestions': ['Tutor questions', 'Maswali kwa mkufunzi'],
   'admin.usage.materialsOpened': ['Materials opened', 'Nyenzo zilizofunguliwa'],
-  'admin.usage.none': ['In this period: {{tutor}} tutor questions and {{materials}} materials opened.', 'Katika kipindi hiki: maswali {{tutor}} kwa mkufunzi na nyenzo {{materials}} zilizofunguliwa.'],
+  'admin.usage.none': ['Questions to the tutor: {{tutor}}. Materials opened: {{materials}}.', 'Maswali kwa mkufunzi: {{tutor}}. Nyenzo zilizofunguliwa: {{materials}}.'],
   'admin.byCourse': ['Average by course', 'Wastani kwa kozi'],
   'admin.byForm': ['Students by form', 'Wanafunzi kwa kidato'],
 
@@ -61,7 +61,7 @@ export const school = {
   'users.relationship': ['Relationship', 'Uhusiano'],
   'users.parentCode': ['Parent code', 'Msimbo wa mzazi'],
   'users.newCode': ['New parent code', 'Msimbo mpya wa mzazi'],
-  'users.newCodeNote': ['The new parent code of {{name}} is {{code}}. The old one no longer works.', 'Msimbo mpya wa mzazi wa {{name}} ni {{code}}. Wa zamani haufanyi kazi tena.'],
+  'users.newCodeNote': ['Give this to the parents of {{name}}. The old code no longer works.', 'Wape wazazi wa {{name}} msimbo huu. Wa zamani haufanyi kazi tena.'],
 
   'schoolPage.title': ['School', 'Shule'],
   'schoolPage.codes': ['Codes', 'Misimbo'],
@@ -110,6 +110,8 @@ export const school = {
   'schoolReport.termsBody': ['Publishing saves a copy of every student report as it is now and notifies students and connected parents.', 'Kuchapisha huhifadhi nakala ya ripoti ya kila mwanafunzi ilivyo sasa na kuwajulisha wanafunzi na wazazi waliounganishwa.'],
   'schoolReport.term': ['Term', 'Muhula'],
   'schoolReport.publish': ['Publish term reports', 'Chapisha ripoti za muhula'],
+  'schoolReport.confirmTitle': ['Publish the reports for {{term}}?', 'Uchapishe ripoti za {{term}}?'],
+  'schoolReport.confirmBody': ['Every student and parent is notified. The reports keep the results of this moment, and a term can be published only once.', 'Kila mwanafunzi na mzazi atajulishwa. Ripoti zitabaki na matokeo ya sasa, na muhula huchapishwa mara moja tu.'],
   'schoolReport.published': ['Term reports published', 'Ripoti za muhula zimechapishwa'],
   'schoolReport.publishedWork': ['Published work', 'Kazi zilizochapishwa'],
   'schoolReport.risk': ['Risk', 'Hatari'],
