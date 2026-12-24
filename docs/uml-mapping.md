@@ -61,7 +61,7 @@ SubscriptionController are in `controllers/`, each with its service. AIEngine is
 | 41, 42 / 3.12, 3.13 | writeMessage, sendMessage | `client/src/pages/MessagesPage.tsx`, `POST /api/messages` |
 | 43 / 3.14 | saveMessage | `monitoring/message.service.ts` `startThread`, `reply` |
 | 44, 45 / 3.15, 3.16 | notifyTeacher, newMessageAlert | `sendPush` |
-| accessDenied | | error `STUDENT_NOT_LINKED`, HTTP 403 |
+| accessDenied | | error `NOT_LINKED`, HTTP 403 |
 
 ### Process 4: subscription
 
