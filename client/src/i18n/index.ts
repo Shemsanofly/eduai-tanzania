@@ -46,6 +46,7 @@ document.documentElement.lang = savedLanguage().toLowerCase();
 
 const ZONE = 'Africa/Dar_es_Salaam';
 const MONTHS_SW = ['Jan', 'Feb', 'Mac', 'Apr', 'Mei', 'Jun', 'Jul', 'Ago', 'Sep', 'Okt', 'Nov', 'Des'];
+const DAYS_SW: Record<string, string> = { Mon: 'Jumatatu', Tue: 'Jumanne', Wed: 'Jumatano', Thu: 'Alhamisi', Fri: 'Ijumaa', Sat: 'Jumamosi', Sun: 'Jumapili' };
 
 export function useI18n() {
   const { t: translate, i18n } = useTranslation();
@@ -67,6 +68,11 @@ export function useI18n() {
       t, language, date,
       /** "1 student", "3 students" */
       n: (key: Counted, count: number) => t(`${key}.${count === 1 ? 'one' : 'other'}` as TextKey, { count }),
+      /** "Monday, 4 May" */
+      weekday: (value: string) => {
+        const day = (style: 'short' | 'long') => new Intl.DateTimeFormat('en-GB', { weekday: style, timeZone: ZONE }).format(new Date(value));
+        return `${language === 'SW' ? DAYS_SW[day('short')] : day('long')}, ${date(value, false)}`;
+      },
       time: (value: string) => `${date(value, false)}, ${parts(value).hour}:${parts(value).minute}`,
       money: (amount: number) => `TZS ${amount.toLocaleString('en-US')}`,
       percent: (value: number | null | undefined) => (value === null || value === undefined ? t('common.noValue') : `${Math.round(value)}%`),

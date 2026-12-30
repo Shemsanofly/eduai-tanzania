@@ -1,9 +1,9 @@
 import PDFDocument from 'pdfkit';
 
-const NAVY = '#0F2340';
-const TEAL = '#0B7A75';
-const MUTED = '#5B6678';
-const LINE = '#DDD8CC';
+const NAVY = '#051F29';
+const TEAL = '#186E80';
+const MUTED = '#536872';
+const LINE = '#E2E6E4';
 const LEFT = 50;
 
 export interface PdfTable {
@@ -45,8 +45,8 @@ export class PdfBuilder {
   notice(text: string): this {
     const y = this.doc.y;
     const height = this.doc.font('Helvetica-Bold').fontSize(10).heightOfString(printable(text), { width: this.width - 24 }) + 16;
-    this.doc.rect(LEFT, y, this.width, height).fill('#FBF0D9');
-    this.doc.fillColor('#6B4A00').text(printable(text), LEFT + 12, y + 8, { width: this.width - 24 });
+    this.doc.rect(LEFT, y, this.width, height).fill('#FDF3D8');
+    this.doc.fillColor('#6F4A00').text(printable(text), LEFT + 12, y + 8, { width: this.width - 24 });
     this.doc.x = LEFT;
     this.doc.y = y + height + 10;
     return this;

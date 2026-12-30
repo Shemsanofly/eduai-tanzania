@@ -116,7 +116,7 @@ function PayForm({ plan, mode, subscriptionId, onClose }: Paying & { subscriptio
         <legend className="mb-2 text-sm font-semibold">{t('sub.provider')}</legend>
         <div className="grid grid-cols-3 gap-2.5">
           {providers.map((p) => (
-            <label key={p} className="flex min-h-14 cursor-pointer items-center justify-center rounded-md border border-[#b9b2a3] px-2 text-center text-[15px] font-semibold text-navy has-checked:border-teal has-checked:bg-teal-wash has-focus-visible:outline-2 has-focus-visible:outline-teal">
+            <label key={p} className="flex min-h-14 cursor-pointer items-center justify-center rounded-md border border-edge px-2 text-center text-[15px] font-semibold text-navy has-checked:border-teal has-checked:bg-teal-wash has-focus-visible:outline-2 has-focus-visible:outline-teal">
               <input type="radio" name="provider" className="sr-only" checked={provider === p} onChange={() => setProvider(p)} />{t(`provider.${p}`)}
             </label>
           ))}

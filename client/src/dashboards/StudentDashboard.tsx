@@ -25,7 +25,7 @@ export default function StudentDashboard() {
     <Loaded query={query}>
       {({ stats, courses, timeline, upcoming, recent, recommendations }) => (
         <>
-          <PageHeader title={t('student.welcome', { name: user.fullName.split(' ')[0]! })}>
+          <PageHeader hero title={t('student.welcome', { name: user.fullName.split(' ')[0]! })}>
             {upcoming[0] ? t('student.nextUp', { title: upcoming[0].title, date: time(upcoming[0].dueDate) }) : t('student.allDone')}
           </PageHeader>
           <StatStrip items={[
@@ -84,9 +84,9 @@ export default function StudentDashboard() {
                   </Panel>
                 )) : <Panel><p className="text-muted">{t(premium === false ? 'result.rec.PREMIUM_REQUIRED' : 'student.noPlan')}</p></Panel>}
               </Section>
-              <div className="on-navy overflow-hidden rounded-lg bg-navy text-white">
+              <div className="on-navy ocean overflow-hidden rounded-lg text-white shadow-soft">
                 <div className="p-5">
-                  <h2 className="text-xl text-white">{t('student.askTutor')}</h2>
+                  <h2 className="text-lg text-white">{t('student.askTutor')}</h2>
                   <p className="mt-1 mb-4 text-white/80">{t('student.askTutorBody')}</p>
                   <ButtonLink to="/app/tutor" variant="accent" icon={MessageCircle}>{t('student.openTutor')}</ButtonLink>
                 </div>

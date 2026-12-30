@@ -1,6 +1,7 @@
+import { Languages, ShieldCheck, Smartphone } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { Logo, Pindo } from '@/components/Kanga';
+import { Diamonds, Logo } from '@/components/Kanga';
 import { LanguageSwitch } from '@/components/LanguageSwitch';
 import { usePageTitle } from '@/hooks/usePage';
 import { useI18n } from '@/i18n';
@@ -8,27 +9,28 @@ import { useI18n } from '@/i18n';
 export function AuthLayout({ title, intro, children, wide }: { title: string; intro?: ReactNode; children: ReactNode; wide?: boolean }) {
   const { t, language } = useI18n();
   usePageTitle(title);
+  const facts = [[ShieldCheck, 'auth.fact.approved'], [Languages, 'auth.fact.languages'], [Smartphone, 'auth.fact.phone']] as const;
   return (
-    <div className="grid min-h-dvh lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-      <aside className="on-navy relative hidden bg-navy lg:block">
-        <div className="sticky top-0 flex h-dvh flex-col justify-between p-12 pr-20">
-          <Link to="/" aria-label={t('nav.home')}><Logo onNavy /></Link>
+    <div className="min-h-dvh bg-linear-to-b from-teal-wash to-paper to-70% px-3 pb-12 sm:px-6">
+      <header className="mx-auto flex h-15 max-w-5xl translate-y-3 items-center justify-between rounded-full border border-line bg-white pr-2.5 pl-3 shadow-soft">
+        <Link to="/" aria-label={t('nav.home')} className="rounded-full"><Logo /></Link>
+        <LanguageSwitch />
+      </header>
+      <div className={`mx-auto mt-10 grid overflow-hidden rounded-xl bg-white shadow-lift ring-1 ring-line sm:mt-14 ${wide ? 'max-w-5xl lg:grid-cols-[minmax(0,4fr)_minmax(0,7fr)]' : 'max-w-4xl lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]'}`}>
+        <aside className="on-navy ocean relative hidden overflow-hidden p-10 text-white lg:block">
           <blockquote>
-            <p lang="sw" className="font-display text-[2.75rem] leading-[1.05] font-semibold text-white">Elimu ni bahari, haina mwisho.</p>
-            {language === 'EN' && <footer className="mt-4 text-lg text-white/75">Education is an ocean, it has no end.</footer>}
+            <p lang="sw" className="display text-[2.1rem] leading-[1.12]">Elimu ni bahari, haina mwisho.</p>
+            {language === 'EN' && <footer className="mt-3 text-white/75">Education is an ocean, it has no end.</footer>}
           </blockquote>
-          <p className="max-w-xs text-white/75">{t('auth.aside')}</p>
-          <Pindo vertical className="absolute inset-y-0 right-0" />
-        </div>
-      </aside>
-      <div className="flex min-w-0 flex-col">
-        <Pindo className="lg:hidden" />
-        <div className="flex items-center justify-between px-5 py-4 sm:px-10">
-          <Link to="/" className="lg:invisible" aria-label={t('nav.home')}><Logo /></Link>
-          <LanguageSwitch />
-        </div>
-        <main className={`mx-auto w-full flex-1 px-5 pt-6 pb-14 sm:px-10 lg:pt-[8vh] ${wide ? 'max-w-2xl' : 'max-w-lg'}`}>
-          <h1 className="text-3xl">{title}</h1>
+          <Diamonds centre className="mx-auto my-9 w-52" />
+          <ul className="space-y-2.5">
+            {facts.map(([Icon, key]) => (
+              <li key={key} className="flex items-center gap-3 rounded-md border border-white/12 bg-white/6 px-3.5 py-3 text-[15px]"><Icon className="size-5 shrink-0 text-lagoon" aria-hidden />{t(key)}</li>
+            ))}
+          </ul>
+        </aside>
+        <main className="min-w-0 px-5 py-8 sm:p-10">
+          <h1 className="text-[1.75rem]">{title}</h1>
           {intro && <div className="mt-2 text-muted">{intro}</div>}
           <div className="mt-8">{children}</div>
         </main>

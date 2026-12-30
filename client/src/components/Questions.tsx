@@ -22,7 +22,7 @@ export function QuestionInput({ question, number, value, onChange, disabled }: {
         <legend className="mb-4 block w-full">{legend}</legend>
         <div className="space-y-2">
           {choices.map((choice) => (
-            <label key={choice.value} className="flex cursor-pointer items-start gap-3 rounded-md border border-[#b9b2a3] bg-white px-4 py-3 transition-colors hover:border-navy has-checked:border-teal has-checked:bg-teal-wash has-disabled:cursor-default">
+            <label key={choice.value} className="flex cursor-pointer items-start gap-3 rounded-md border border-edge bg-white px-4 py-3 transition-colors hover:border-navy has-checked:border-teal has-checked:bg-teal-wash has-disabled:cursor-default">
               <input type="radio" name={id} value={choice.value} checked={value === choice.value} onChange={() => onChange(choice.value)} className="mt-1 size-4 shrink-0 accent-teal" />
               <span>{choice.text}</span>
             </label>

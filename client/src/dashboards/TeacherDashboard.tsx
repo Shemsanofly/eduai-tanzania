@@ -19,7 +19,7 @@ export default function TeacherDashboard() {
   const query = useApi<Data>('/learning/dashboard');
   return (
     <>
-      <PageHeader title={t('parent.welcome', { name: user.fullName.split(' ')[0]! })}>{t('teacher.intro')}</PageHeader>
+      <PageHeader hero title={t('parent.welcome', { name: user.fullName.split(' ')[0]! })}>{t('teacher.intro')}</PageHeader>
       <Loaded query={query}>
         {({ stats, courses, recent, needsAttention }) => courses.length === 0 ? <EmptyState title={t('courses.none')} body={t('courses.noneTeacher')} saying="Elimu ni bahari" action={<ButtonLink to="/app/courses">{t('courseForm.create')}</ButtonLink>} /> : (
           <>

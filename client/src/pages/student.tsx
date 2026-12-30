@@ -79,10 +79,10 @@ export function AttemptResult({ attempt, recommendation }: { attempt: Attempt; r
   return (
     <div className="mx-auto max-w-3xl">
       <PageHeader title={attempt.assignment.title}><Link to={`/app/courses/${attempt.assignment.courseId}`} className="text-teal-dark hover:underline">{attempt.assignment.course.title}</Link></PageHeader>
-      <div className="mb-6 flex flex-wrap items-center gap-x-8 gap-y-3 rounded-lg bg-navy px-6 py-6 text-white">
-        {graded && <span className="numeral text-6xl leading-none font-semibold">{Math.round(score)}%</span>}
+      <div className="mb-6 flex flex-wrap items-center gap-x-8 gap-y-3 rounded-xl ocean px-7 py-7 text-white shadow-lift">
+        {graded && <span className="numeral text-6xl leading-none font-extrabold text-lagoon-soft">{Math.round(score)}%</span>}
         <div className="min-w-0 flex-1">
-          <h2 className="text-2xl text-white">{t(!graded ? 'result.waiting' : score >= 85 ? 'result.great' : score >= 60 ? 'result.good' : 'result.keepGoing')}</h2>
+          <h2 className="display text-3xl text-white">{t(!graded ? 'result.waiting' : score >= 85 ? 'result.great' : score >= 60 ? 'result.good' : 'result.keepGoing')}</h2>
           <p className="mt-1 text-white/80">{graded ? t('result.score', { awarded: attempt.marksAwarded, total: attempt.marksTotal }) : t('result.waitingBody')}</p>
         </div>
       </div>
@@ -107,7 +107,7 @@ export function AttemptResult({ attempt, recommendation }: { attempt: Attempt; r
               <div><dt className="inline text-muted">{t('quiz.yourAnswer')}: </dt><dd className="inline whitespace-pre-line">{readable(question, response)}</dd></div>
               {correct === false && question.answerKey && <div><dt className="inline text-muted">{t('result.rightAnswer')}: </dt><dd className="inline font-semibold">{readable(question, question.answerKey)}</dd></div>}
             </dl>
-            {graded && question.explanation && <p className="mt-3 border-l-3 border-marigold pl-3 text-[15px]">{question.explanation}</p>}
+            {graded && question.explanation && <p className="mt-3 border-l-3 border-lagoon pl-3 text-[15px]">{question.explanation}</p>}
           </li>
         ))}
       </ol>
@@ -163,7 +163,7 @@ export function PractiseTopics({ courseId, topics }: { courseId: string; topics:
         <li key={topic} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-5 gap-y-1 px-5 py-3 sm:grid-cols-[minmax(0,1fr)_10rem_9rem]">
           <span className="font-medium text-navy">{topic}</span>
           <span className="flex items-center gap-3 max-sm:col-start-1">
-            {mastery !== null && <span className="h-2 flex-1 rounded-full bg-sand max-sm:min-w-24"><span className={`block h-full rounded-full ${mastery < 50 ? 'bg-brick' : 'bg-[#008A7E]'}`} style={{ width: `${Math.max(mastery, 2)}%` }} /></span>}
+            {mastery !== null && <span className="h-2 flex-1 rounded-full bg-sand max-sm:min-w-24"><span className={`block h-full rounded-full ${mastery < 50 ? 'bg-brick' : 'bg-tide'}`} style={{ width: `${Math.max(mastery, 2)}%` }} /></span>}
             <span className={`text-sm tabular-nums ${mastery === null ? 'text-muted' : 'font-semibold'}`}>{percent(mastery)}</span>
           </span>
           <span className="text-right max-sm:col-start-2 max-sm:row-span-2 max-sm:row-start-1">
@@ -261,7 +261,7 @@ export function RecommendationsPage() {
                         <li key={a.id} className="flex items-center gap-3.5 px-5 py-3 sm:px-6">
                           <button type="button" disabled={!open || !!a.completedAt || complete.isPending} aria-label={`${t(a.completedAt ? 'plans.stepDone' : 'plans.done')}: ${t(`activity.${a.kind}`, { topic: a.topic })}`}
                             onClick={() => complete.mutate({ path: `/learning/recommendations/${plan.id}/activities/${a.id}/complete` })}
-                            className={`grid size-7 shrink-0 place-items-center rounded-md border-2 transition-colors ${a.completedAt ? 'border-teal bg-teal text-white' : 'border-[#8f8a7d] text-transparent enabled:hover:border-teal enabled:hover:text-teal'}`}>
+                            className={`grid size-7 shrink-0 place-items-center rounded-md border-2 transition-colors ${a.completedAt ? 'border-teal bg-teal text-white' : 'border-[#7f959c] text-transparent enabled:hover:border-teal enabled:hover:text-teal'}`}>
                             <Check className="size-4.5" strokeWidth={3} aria-hidden />
                           </button>
                           <Link to={linkFor(plan, a)} className={`flex-1 py-1 hover:underline ${a.completedAt ? 'text-muted' : 'font-medium text-navy'}`}>

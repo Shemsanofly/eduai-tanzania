@@ -56,7 +56,7 @@ export function TutorPage() {
           <div className="flex-1 space-y-5 p-5 sm:p-6" aria-live="polite">
             {!openId && !pending && (
               <div className="py-6">
-                <p lang="sw" className="font-display text-3xl font-semibold text-navy">{t('tutor.saying')}</p>
+                <p lang="sw" className="display text-[2.2rem] leading-tight text-navy italic">{t('tutor.saying')}</p>
                 <p className="mt-1 text-muted">{t('tutor.sayingMeaning')}</p>
                 <p className="mt-8 mb-2.5 text-sm font-semibold">{t('tutor.start')}</p>
                 <div className="flex flex-wrap gap-2.5">{(['tutor.ex1', 'tutor.ex2', 'tutor.ex3', 'tutor.ex4'] as const).map((key) => <Button key={key} small variant="outline" onClick={() => send(t(key))} className="!whitespace-normal">{t(key)}</Button>)}</div>

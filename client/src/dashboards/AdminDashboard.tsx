@@ -14,7 +14,7 @@ export default function AdminDashboard() {
   const query = useApi<{ report: SchoolReport; usage: UsageDay[]; subscription: CurrentSubscription; pendingUsers: number }>('/admin/overview');
   return (
     <>
-      <PageHeader title={t('parent.welcome', { name: user.fullName.split(' ')[0]! })}>{t('admin.intro', { school: user.school?.name ?? '' })}</PageHeader>
+      <PageHeader hero title={t('parent.welcome', { name: user.fullName.split(' ')[0]! })}>{t('admin.intro', { school: user.school?.name ?? '' })}</PageHeader>
       <Loaded query={query}>
         {({ report: { totals, courses, forms }, usage, subscription, pendingUsers }) => {
           const sum = (key: 'tutorQuestions' | 'materialsOpened') => usage.reduce((total, day) => total + day[key], 0);

@@ -26,7 +26,7 @@ export function NotificationBell() {
   const unread = data?.unread ?? 0;
   return (
     <Menu.Root modal={false}>
-      <Menu.Trigger className="relative rounded-md p-2.5 text-navy hover:bg-sand" aria-label={t('notifications.unread', { count: unread })}>
+      <Menu.Trigger className="relative rounded-full p-2.5 text-navy hover:bg-sand" aria-label={t('notifications.unread', { count: unread })}>
         <Bell className="size-5" aria-hidden />
         <AnimatePresence>
           {unread > 0 && (
@@ -38,8 +38,8 @@ export function NotificationBell() {
         </AnimatePresence>
       </Menu.Trigger>
       <Menu.Portal>
-        <Menu.Content align="end" sideOffset={8} collisionPadding={12} className="z-40 w-[min(24rem,calc(100vw-1.5rem))] overflow-hidden rounded-lg border border-line bg-white shadow-xl">
-          <p className="border-b border-line px-4 py-3 font-display text-lg font-semibold text-navy">{t('notifications.title')}</p>
+        <Menu.Content align="end" sideOffset={8} collisionPadding={12} className="z-40 w-[min(24rem,calc(100vw-1.5rem))] overflow-hidden rounded-lg border border-line bg-white shadow-lift">
+          <p className="border-b border-line px-4 py-3 text-lg font-bold text-navy">{t('notifications.title')}</p>
           <div className="max-h-96 overflow-y-auto">
             {data?.notifications.slice(0, 6).map((notice) => (
               <Menu.Item key={notice.id} onSelect={() => open(notice)} className="flex cursor-pointer gap-3 border-b border-line/70 px-4 py-3 outline-none data-highlighted:bg-teal-wash/60">

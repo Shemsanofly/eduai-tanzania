@@ -82,7 +82,7 @@ export function RegisterPage() {
           <legend className="mb-2 text-sm font-semibold">{t('auth.iAm')}</legend>
           <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
             {kinds.map(({ id, icon: Icon }) => (
-              <label key={id} className="flex cursor-pointer flex-col items-start gap-2 rounded-lg border border-[#b9b2a3] bg-white p-3.5 text-[15px] font-semibold text-navy transition-colors hover:border-navy has-checked:border-teal has-checked:bg-teal-wash has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-teal">
+              <label key={id} className="flex cursor-pointer flex-col items-start gap-2 rounded-lg border border-edge bg-white p-3.5 text-[15px] font-semibold text-navy transition-colors hover:border-navy has-checked:border-teal has-checked:bg-teal-wash has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-teal">
                 <input type="radio" name="kind" className="sr-only" checked={kind === id} onChange={() => choose(id)} />
                 <Icon className="size-5.5 text-teal" aria-hidden />{t(`auth.kind.${id}`)}
               </label>
@@ -114,7 +114,7 @@ export function RegisterPage() {
         </div>
         <div className="mt-6 space-y-5">
           <FormError error={register.error} />
-          {noSubject && <p role="alert" className="rounded-md bg-brick-wash px-3.5 py-3 text-[15px] text-[#8a2f1f]">{t('auth.needSubject')}</p>}
+          {noSubject && <p role="alert" className="rounded-md bg-brick-wash px-3.5 py-3 text-[15px] text-brick-ink">{t('auth.needSubject')}</p>}
           <Button type="submit" busy={register.isPending} className="w-full sm:w-auto">{t('auth.create')}</Button>
         </div>
       </form>
