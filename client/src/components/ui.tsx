@@ -192,7 +192,7 @@ export function Table({ head, children, caption }: { head: string[]; children: R
 /** Key figures as one strip, so they read as a sentence about the day instead of a wall of cards. */
 export function StatStrip({ items }: { items: { label: string; value: number | null; percent?: boolean; to?: string; alert?: boolean }[] }) {
   return (
-    <dl className="panel grid grid-cols-2 overflow-hidden sm:grid-cols-3 lg:flex">
+    <dl className={`panel grid grid-cols-2 overflow-hidden lg:flex ${items.length === 4 ? 'sm:grid-cols-4' : 'sm:grid-cols-3'}`}>
       {items.map(({ label, value, percent, to, alert }) => {
         const body = (
           <>
