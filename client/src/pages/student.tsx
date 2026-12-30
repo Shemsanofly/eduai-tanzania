@@ -32,7 +32,7 @@ export function TakeAssignment({ assignment }: { assignment: Assignment }) {
   return (
     <div className="mx-auto max-w-3xl">
       <PageHeader title={assignment.title}>
-        <Link to={`/app/courses/${assignment.courseId}`} className="text-teal-dark hover:underline">{assignment.course.title}</Link>
+        <Link to={`/app/courses/${assignment.courseId}`} className="text-brand-dark hover:underline">{assignment.course.title}</Link>
         {assignment.dueDate && <span>, {inline(t(closed ? 'work.wasDue' : 'work.due', { date: time(assignment.dueDate) }))}</span>}
         {!closed && left > 0 && <span>, {n('count.attemptsLeft', left).toLowerCase()}</span>}
       </PageHeader>
@@ -63,7 +63,7 @@ export function TakeAssignment({ assignment }: { assignment: Assignment }) {
 function AttemptRow({ id, title, at, status, score }: { id: string; title: string; at: string; status: 'SUBMITTED' | 'GRADED'; score: number | null }) {
   const { t, time, percent } = useI18n();
   return (
-    <Link to={`/app/attempts/${id}`} className="flex items-center justify-between gap-4 px-5 py-3.5 hover:bg-teal-wash/50">
+    <Link to={`/app/attempts/${id}`} className="flex items-center justify-between gap-4 px-5 py-3.5 hover:bg-brand-wash/50">
       <span className="min-w-0"><span className="block truncate font-medium text-navy">{title}</span><span className="text-sm text-muted">{time(at)}</span></span>
       {status === 'SUBMITTED' ? <Badge tone="amber">{t('work.marking')}</Badge> : <span className="numeral text-lg font-semibold text-navy">{percent(score)}</span>}
     </Link>
@@ -78,15 +78,15 @@ export function AttemptResult({ attempt, recommendation }: { attempt: Attempt; r
   const recKey = `result.rec.${recommendation}`;
   return (
     <div className="mx-auto max-w-3xl">
-      <PageHeader title={attempt.assignment.title}><Link to={`/app/courses/${attempt.assignment.courseId}`} className="text-teal-dark hover:underline">{attempt.assignment.course.title}</Link></PageHeader>
+      <PageHeader title={attempt.assignment.title}><Link to={`/app/courses/${attempt.assignment.courseId}`} className="text-brand-dark hover:underline">{attempt.assignment.course.title}</Link></PageHeader>
       <div className="mb-6 flex flex-wrap items-center gap-x-8 gap-y-3 rounded-xl ocean px-7 py-7 text-white shadow-lift">
-        {graded && <span className="numeral text-6xl leading-none font-extrabold text-lagoon-soft">{Math.round(score)}%</span>}
+        {graded && <span className="numeral text-6xl leading-none font-extrabold text-accent-soft">{Math.round(score)}%</span>}
         <div className="min-w-0 flex-1">
           <h2 className="display text-3xl text-white">{t(!graded ? 'result.waiting' : score >= 85 ? 'result.great' : score >= 60 ? 'result.good' : 'result.keepGoing')}</h2>
           <p className="mt-1 text-white/80">{graded ? t('result.score', { awarded: attempt.marksAwarded, total: attempt.marksTotal }) : t('result.waitingBody')}</p>
         </div>
       </div>
-      {has(recKey) && <p className="mb-6 rounded-lg bg-teal-wash px-5 py-4 text-teal-dark">{t(recKey)}</p>}
+      {has(recKey) && <p className="mb-6 rounded-lg bg-brand-wash px-5 py-4 text-brand-dark">{t(recKey)}</p>}
       {attempt.teacherNote && <Panel className="mb-6"><h2 className="mb-1 text-lg">{t('result.teacherNote')}</h2><p className="whitespace-pre-line">{attempt.teacherNote}</p></Panel>}
       {attempt.answersHidden && (
         <Panel className="mb-6 flex flex-wrap items-center justify-between gap-4">
@@ -107,7 +107,7 @@ export function AttemptResult({ attempt, recommendation }: { attempt: Attempt; r
               <div><dt className="inline text-muted">{t('quiz.yourAnswer')}: </dt><dd className="inline whitespace-pre-line">{readable(question, response)}</dd></div>
               {correct === false && question.answerKey && <div><dt className="inline text-muted">{t('result.rightAnswer')}: </dt><dd className="inline font-semibold">{readable(question, question.answerKey)}</dd></div>}
             </dl>
-            {graded && question.explanation && <p className="mt-3 border-l-3 border-lagoon pl-3 text-[15px]">{question.explanation}</p>}
+            {graded && question.explanation && <p className="mt-3 border-l-3 border-accent pl-3 text-[15px]">{question.explanation}</p>}
           </li>
         ))}
       </ol>
@@ -163,7 +163,7 @@ export function PractiseTopics({ courseId, topics }: { courseId: string; topics:
         <li key={topic} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-5 gap-y-1 px-5 py-3 sm:grid-cols-[minmax(0,1fr)_10rem_9rem]">
           <span className="font-medium text-navy">{topic}</span>
           <span className="flex items-center gap-3 max-sm:col-start-1">
-            {mastery !== null && <span className="h-2 flex-1 rounded-full bg-sand max-sm:min-w-24"><span className={`block h-full rounded-full ${mastery < 50 ? 'bg-brick' : 'bg-tide'}`} style={{ width: `${Math.max(mastery, 2)}%` }} /></span>}
+            {mastery !== null && <span className="h-2 flex-1 rounded-full bg-sand max-sm:min-w-24"><span className={`block h-full rounded-full ${mastery < 50 ? 'bg-brick' : 'bg-chart'}`} style={{ width: `${Math.max(mastery, 2)}%` }} /></span>}
             <span className={`text-sm tabular-nums ${mastery === null ? 'text-muted' : 'font-semibold'}`}>{percent(mastery)}</span>
           </span>
           <span className="text-right max-sm:col-start-2 max-sm:row-span-2 max-sm:row-start-1">
@@ -251,7 +251,7 @@ export function RecommendationsPage() {
                     <div className="p-5 sm:p-6">
                       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                         <h2 className="text-xl">{plan.course.title}</h2>
-                        <Badge tone={open ? 'teal' : 'plain'}>{t(`plans.status.${plan.status}` as TextKey)}</Badge>
+                        <Badge tone={open ? 'blue' : 'plain'}>{t(`plans.status.${plan.status}` as TextKey)}</Badge>
                       </div>
                       <p className="whitespace-pre-line">{plan.content}</p>
                       <p className="mt-3 text-sm text-muted">{plan.approvedBy && `${t('plans.approvedBy', { name: plan.approvedBy })}. `}{open && plan.expiresAt && `${t('plans.until', { date: date(plan.expiresAt) })}.`}</p>
@@ -261,7 +261,7 @@ export function RecommendationsPage() {
                         <li key={a.id} className="flex items-center gap-3.5 px-5 py-3 sm:px-6">
                           <button type="button" disabled={!open || !!a.completedAt || complete.isPending} aria-label={`${t(a.completedAt ? 'plans.stepDone' : 'plans.done')}: ${t(`activity.${a.kind}`, { topic: a.topic })}`}
                             onClick={() => complete.mutate({ path: `/learning/recommendations/${plan.id}/activities/${a.id}/complete` })}
-                            className={`grid size-7 shrink-0 place-items-center rounded-md border-2 transition-colors ${a.completedAt ? 'border-teal bg-teal text-white' : 'border-[#7f959c] text-transparent enabled:hover:border-teal enabled:hover:text-teal'}`}>
+                            className={`grid size-7 shrink-0 place-items-center rounded-md border-2 transition-colors ${a.completedAt ? 'border-brand bg-brand text-white' : 'border-[#7d8ca8] text-transparent enabled:hover:border-brand enabled:hover:text-brand'}`}>
                             <Check className="size-4.5" strokeWidth={3} aria-hidden />
                           </button>
                           <Link to={linkFor(plan, a)} className={`flex-1 py-1 hover:underline ${a.completedAt ? 'text-muted' : 'font-medium text-navy'}`}>
@@ -289,7 +289,7 @@ export function StudentReportsPage() {
     <div className="mx-auto max-w-3xl">
       <PageHeader title={t('myReports.title')}>{t('myReports.intro')}</PageHeader>
       <div className="panel mb-9 flex flex-wrap items-center gap-4 p-5">
-        <FileText className="size-8 text-teal" aria-hidden />
+        <FileText className="size-8 text-brand" aria-hidden />
         <div className="flex-1"><h2 className="text-lg">{t('myReports.current')}</h2><p className="text-[15px] text-muted">{t('myReports.currentBody')}</p></div>
         <Button icon={Download} busy={download.isPending} onClick={() => download.mutate(`/monitoring/students/${user.id}/report.pdf?lang=${language}`)}>{t('common.downloadPdf')}</Button>
       </div>

@@ -36,9 +36,9 @@ export default function LandingPage() {
 }
 
 /** The pill that leads out of a section. */
-function Cta({ to, children, tone = 'lagoon' }: { to: string; children: ReactNode; tone?: 'lagoon' | 'glass' | 'navy' }) {
+function Cta({ to, children, tone = 'accent' }: { to: string; children: ReactNode; tone?: 'accent' | 'glass' | 'navy' }) {
   const look = {
-    lagoon: ['bg-lagoon text-navy shadow-[0_14px_34px_-12px_#45cfb68c] hover:bg-lagoon-soft', 'bg-navy/12'],
+    accent: ['bg-accent text-navy shadow-[0_14px_34px_-12px_#f5b82e8c] hover:bg-accent-soft', 'bg-navy/12'],
     glass: ['border border-white/25 text-white hover:border-white/60 hover:bg-white/8', 'bg-white/12'],
     navy: ['bg-navy text-white hover:bg-navy-soft', 'bg-white/14'],
   }[tone];
@@ -98,13 +98,13 @@ function Hero() {
       <div className={`${wrap} grid items-center gap-x-10 gap-y-16 pt-32 pb-14 sm:pt-38 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]`}>
         <div>
           <motion.h1 key={language} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45, ease: 'easeOut' }} className="display text-[2.9rem] leading-[1.04] text-white sm:text-[4.1rem]">
-            {first}. <em className="block pb-1 text-lagoon-soft">{rest.join('. ')}</em>
+            {first}. <em className="block pb-1 text-accent-soft">{rest.join('. ')}</em>
           </motion.h1>
           <p className="mt-6 max-w-xl text-lg leading-relaxed text-white/80">{t('land.hero.body')}</p>
           <div className="mt-9 flex flex-wrap items-center gap-3"><Cta to="/register?as=school">{t('land.hero.primary')}</Cta><Cta to="/login" tone="glass">{t('auth.login')}</Cta></div>
-          <p className="mt-5"><Link to="/register" className="text-white/80 underline decoration-lagoon/60 underline-offset-6 hover:text-white">{t('land.hero.secondary')}</Link></p>
+          <p className="mt-5"><Link to="/register" className="text-white/80 underline decoration-accent/60 underline-offset-6 hover:text-white">{t('land.hero.secondary')}</Link></p>
           <ul className="mt-10 grid max-w-xl grid-cols-2 gap-y-6 border-t border-white/12 pt-6 sm:grid-cols-4">
-            {facts.map(([Icon, key]) => <li key={key} className="pr-4 text-[15px] leading-snug text-white/80 not-first:sm:border-l not-first:sm:border-white/12 not-first:sm:pl-4"><Icon className="mb-2.5 size-4.5 text-lagoon" aria-hidden />{t(key)}</li>)}
+            {facts.map(([Icon, key]) => <li key={key} className="pr-4 text-[15px] leading-snug text-white/80 not-first:sm:border-l not-first:sm:border-white/12 not-first:sm:pl-4"><Icon className="mb-2.5 size-4.5 text-accent" aria-hidden />{t(key)}</li>)}
           </ul>
         </div>
         <PhoneScene />
@@ -136,16 +136,16 @@ function PhoneScene() {
             <div className="mt-2 h-1.5 rounded-full bg-sand" aria-hidden><div className="h-full w-2/5 rounded-full bg-brick" /></div>
           </div>
           <div className="ocean mt-3 rounded-lg p-4 text-white">
-            <p className="text-[13px] font-semibold text-lagoon-soft">{t('land.slip.draft')}</p>
+            <p className="text-[13px] font-semibold text-accent-soft">{t('land.slip.draft')}</p>
             <p className="mt-1 text-[15px] leading-relaxed">{t('land.slip.text')}</p>
-            <motion.p initial={{ opacity: 0, scale: 1.25, rotate: -7 }} animate={{ opacity: 1, scale: 1, rotate: -2 }} transition={{ ...at(1.2), ease: [0.2, 1.3, 0.5, 1] }} className="mt-4 inline-flex items-center gap-1.5 rounded-md bg-lagoon px-3 py-2 text-sm font-bold text-navy">
+            <motion.p initial={{ opacity: 0, scale: 1.25, rotate: -7 }} animate={{ opacity: 1, scale: 1, rotate: -2 }} transition={{ ...at(1.2), ease: [0.2, 1.3, 0.5, 1] }} className="mt-4 inline-flex items-center gap-1.5 rounded-md bg-accent px-3 py-2 text-sm font-bold text-navy">
               <BadgeCheck className="size-4.5 shrink-0" aria-hidden />{t('land.slip.approved')}
             </motion.p>
           </div>
         </div>
       </motion.div>
       <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={at(0.7)}>
-        <p className={`${tile} -left-3 -top-5 -rotate-4 sm:-left-24 sm:top-52`}><span className="block text-xs text-muted">{t('land.slip.practice')}</span><span className="font-bold text-teal-dark">{t('land.slip.practiceValue')}</span></p>
+        <p className={`${tile} -left-3 -top-5 -rotate-4 sm:-left-24 sm:top-52`}><span className="block text-xs text-muted">{t('land.slip.practice')}</span><span className="font-bold text-brand-dark">{t('land.slip.practiceValue')}</span></p>
         <p className={`${tile} -right-1 bottom-7 rotate-3 sm:-right-14 sm:bottom-14`}><span className="block text-xs text-muted">{t('land.slip.finish')}</span><span className="font-bold">{t('land.slip.finishValue')}</span></p>
       </motion.div>
       <figcaption className="mt-5 text-center text-sm text-white/65">{t('land.hero.scene')}</figcaption>
@@ -154,7 +154,7 @@ function PhoneScene() {
 }
 
 function IconDot({ icon: Icon, className = '' }: { icon: LucideIcon; className?: string }) {
-  return <span className={`grid size-11 shrink-0 place-items-center rounded-full border border-line bg-white text-teal shadow-soft ${className}`} aria-hidden><Icon className="size-5" /></span>;
+  return <span className={`grid size-11 shrink-0 place-items-center rounded-full border border-line bg-white text-brand shadow-soft ${className}`} aria-hidden><Icon className="size-5" /></span>;
 }
 
 function Features() {
@@ -180,9 +180,9 @@ function StudentPart() {
       <div className={`${wrap} grid items-center gap-x-20 gap-y-12 lg:grid-cols-2`}>
         <div className="lg:order-2"><Heading title={t('land.student.title')} body={t('land.student.body')} /><div className="mt-8"><Cta to="/register?as=student" tone="navy">{t('land.student.cta')}</Cta></div></div>
         <div className="bezel p-6 sm:p-9" aria-hidden>
-          <div className="space-y-6">{topics.map(([name, value]) => <div key={name}><p className="mb-2.5 flex items-baseline justify-between font-semibold text-navy"><span>{name}</span><span className="numeral text-2xl font-extrabold">{value}%</span></p><div className="h-2 rounded-full bg-sand"><motion.div initial={{ scaleX: 0 }} whileInView={{ scaleX: 1 }} viewport={{ once: true }} transition={{ duration: 0.7, ease: 'easeOut' }} className={`h-full origin-left rounded-full ${value < 50 ? 'bg-brick' : 'bg-tide'}`} style={{ width: `${value}%` }} /></div></div>)}</div>
+          <div className="space-y-6">{topics.map(([name, value]) => <div key={name}><p className="mb-2.5 flex items-baseline justify-between font-semibold text-navy"><span>{name}</span><span className="numeral text-2xl font-extrabold">{value}%</span></p><div className="h-2 rounded-full bg-sand"><motion.div initial={{ scaleX: 0 }} whileInView={{ scaleX: 1 }} viewport={{ once: true }} transition={{ duration: 0.7, ease: 'easeOut' }} className={`h-full origin-left rounded-full ${value < 50 ? 'bg-brick' : 'bg-chart'}`} style={{ width: `${value}%` }} /></div></div>)}</div>
           <ol className="mt-8 divide-y divide-line rounded-lg bg-paper px-5 py-2">
-            {(['REVISIT_TOPIC', 'READ_MATERIAL', 'PRACTICE_QUESTIONS'] as const).map((kind, i) => <li key={kind} className="flex items-center gap-3 py-3.5"><span className={`size-5 shrink-0 rounded-sm border-2 ${i === 0 ? 'border-tide bg-tide' : 'border-edge bg-white'}`} /><span className={i === 0 ? 'text-muted line-through' : ''}>{t(`activity.${kind}`, { topic: topics[1][0] })}</span></li>)}
+            {(['REVISIT_TOPIC', 'READ_MATERIAL', 'PRACTICE_QUESTIONS'] as const).map((kind, i) => <li key={kind} className="flex items-center gap-3 py-3.5"><span className={`size-5 shrink-0 rounded-sm border-2 ${i === 0 ? 'border-chart bg-chart' : 'border-edge bg-white'}`} /><span className={i === 0 ? 'text-muted line-through' : ''}>{t(`activity.${kind}`, { topic: topics[1][0] })}</span></li>)}
           </ol>
         </div>
       </div>
@@ -198,7 +198,7 @@ function TeacherPart() {
       <div className={`${wrap} grid gap-x-20 gap-y-12 lg:grid-cols-2`}>
         <div className="self-start lg:sticky lg:top-28"><Heading title={t('land.teacher.title')} body={t('land.teacher.body')} /><div className="mt-8"><Cta to="/register?as=teacher" tone="navy">{t('land.teacher.cta')}</Cta></div></div>
         <ol className="border-b border-line">
-          {steps.map(([step, icon]) => <li key={step} className="flex items-center gap-6 border-t border-line py-7"><span className="display w-14 shrink-0 text-5xl text-[#6fb9b4] italic" aria-hidden>{step}</span><p className="flex-1 text-xl leading-snug font-bold text-navy">{t(`land.teacher.step${step}`)}</p><IconDot icon={icon} /></li>)}
+          {steps.map(([step, icon]) => <li key={step} className="flex items-center gap-6 border-t border-line py-7"><span className="display w-14 shrink-0 text-5xl text-[#7fa2e8] italic" aria-hidden>{step}</span><p className="flex-1 text-xl leading-snug font-bold text-navy">{t(`land.teacher.step${step}`)}</p><IconDot icon={icon} /></li>)}
         </ol>
       </div>
     </section>
@@ -212,8 +212,8 @@ function ParentPart() {
       <div className={`${wrap} grid items-center gap-x-20 gap-y-12 lg:grid-cols-2`}>
         <div><Heading title={t('land.parent.title')} body={t('land.parent.body')} /><div className="mt-8"><Cta to="/register?as=parent" tone="navy">{t('land.parent.cta')}</Cta></div></div>
         <figure>
-          <div className="space-y-4 rounded-xl bg-linear-to-br from-teal-wash to-sand p-5 text-[17px] ring-1 ring-line sm:p-8">
-            <p className="flex max-w-md gap-3 rounded-lg rounded-bl-sm bg-white px-5 py-4 shadow-soft"><Smartphone className="mt-0.5 size-5 shrink-0 text-teal" aria-hidden />{t('land.parent.alert')}</p>
+          <div className="space-y-4 rounded-xl bg-linear-to-br from-brand-wash to-sand p-5 text-[17px] ring-1 ring-line sm:p-8">
+            <p className="flex max-w-md gap-3 rounded-lg rounded-bl-sm bg-white px-5 py-4 shadow-soft"><Smartphone className="mt-0.5 size-5 shrink-0 text-brand" aria-hidden />{t('land.parent.alert')}</p>
             <p className="ml-auto max-w-sm rounded-lg rounded-br-sm bg-navy-soft px-5 py-4 text-white shadow-soft">{t('land.parent.reply')}</p>
           </div>
           <figcaption className="mt-4 text-center text-sm text-muted">{t('land.parent.exchange')}</figcaption>
@@ -233,7 +233,7 @@ function TutorPart() {
           <div>
             <Heading light title={t('land.tutor.title')} body={t('land.tutor.body')} />
             <div role="group" aria-label={t('land.nav.tutor')} className="mt-8 grid gap-2.5">
-              {([1, 2, 3] as const).map((i) => <button key={i} type="button" aria-pressed={chosen === i} onClick={() => setChosen(i)} className={`rounded-md border px-4.5 py-3.5 text-left font-medium transition-colors ${chosen === i ? 'border-lagoon bg-lagoon/15 text-white' : 'border-white/15 bg-white/5 text-white/85 hover:border-white/45'}`}>{t(`land.tutor.q${i}`)}</button>)}
+              {([1, 2, 3] as const).map((i) => <button key={i} type="button" aria-pressed={chosen === i} onClick={() => setChosen(i)} className={`rounded-md border px-4.5 py-3.5 text-left font-medium transition-colors ${chosen === i ? 'border-accent bg-accent/15 text-white' : 'border-white/15 bg-white/5 text-white/85 hover:border-white/45'}`}>{t(`land.tutor.q${i}`)}</button>)}
             </div>
           </div>
           <div className="flex min-h-96 flex-col rounded-lg border border-white/12 bg-white/5 p-4 sm:p-6" aria-live="polite">
@@ -256,7 +256,7 @@ function Plans() {
   const query = useApi<{ plans: Plan[] }>('/public/plans');
   const card = (key: string, name: string, price: string, period: ReactNode, body: string, featured = false) => (
     <li key={key} className={`flex flex-col rounded-xl p-6 sm:p-7 ${featured ? 'ocean text-white shadow-float ring-5 ring-navy/8' : 'border border-line bg-white shadow-soft'}`}>
-      <h3 className={`text-lg ${featured ? 'text-lagoon-soft' : ''}`}>{name}</h3><p className={`numeral mt-4 text-[1.7rem] font-extrabold whitespace-nowrap ${featured ? 'text-white' : 'text-navy'}`}>{price}</p><p className={`min-h-6 ${featured ? 'text-white/70' : 'text-muted'}`}>{period}</p><p className={`mt-5 flex-1 border-t pt-5 text-[15px] ${featured ? 'border-white/15 text-white/85' : 'border-line'}`}>{body}</p>
+      <h3 className={`text-lg ${featured ? 'text-accent-soft' : ''}`}>{name}</h3><p className={`numeral mt-4 text-[1.7rem] font-extrabold whitespace-nowrap ${featured ? 'text-white' : 'text-navy'}`}>{price}</p><p className={`min-h-6 ${featured ? 'text-white/70' : 'text-muted'}`}>{period}</p><p className={`mt-5 flex-1 border-t pt-5 text-[15px] ${featured ? 'border-white/15 text-white/85' : 'border-line'}`}>{body}</p>
     </li>
   );
   return (
@@ -282,7 +282,7 @@ function Faq() {
         <div className="divide-y divide-line border-y border-line">
           {([1, 2, 3, 4, 5] as const).map((i) => (
             <details key={i} className="group">
-              <summary className="flex list-none items-center justify-between gap-6 py-5 text-lg font-bold text-navy [&::-webkit-details-marker]:hidden">{t(`land.faq.q${i}`)}<span className="grid size-9 shrink-0 place-items-center rounded-full border border-line text-teal transition-colors group-open:border-navy group-open:bg-navy group-open:text-white" aria-hidden><ChevronDown className="size-4.5 transition-transform group-open:rotate-180" /></span></summary>
+              <summary className="flex list-none items-center justify-between gap-6 py-5 text-lg font-bold text-navy [&::-webkit-details-marker]:hidden">{t(`land.faq.q${i}`)}<span className="grid size-9 shrink-0 place-items-center rounded-full border border-line text-brand transition-colors group-open:border-navy group-open:bg-navy group-open:text-white" aria-hidden><ChevronDown className="size-4.5 transition-transform group-open:rotate-180" /></span></summary>
               <p className="max-w-2xl pb-6 leading-relaxed text-muted">{t(`land.faq.a${i}`)}</p>
             </details>
           ))}
@@ -315,8 +315,8 @@ function Footer() {
       <Pindo />
       <div className={`${wrap} grid gap-x-12 gap-y-9 py-14 sm:grid-cols-[2fr_1fr_1fr]`}>
         <div><Logo onNavy /><p className="mt-4 max-w-sm">{t('land.foot.about')}</p></div>
-        <nav aria-label={t('land.foot.platform')}><h2 className="mb-3 text-[15px] text-lagoon-soft">{t('land.foot.platform')}</h2><ul className="space-y-2">{anchors.map(([href, key]) => <li key={href}><a href={href} className="hover:text-white hover:underline">{t(key)}</a></li>)}</ul></nav>
-        <nav aria-label={t('land.foot.join')}><h2 className="mb-3 text-[15px] text-lagoon-soft">{t('land.foot.join')}</h2><ul className="space-y-2">{joins.map(([to, key]) => <li key={to}><Link to={to} className="hover:text-white hover:underline">{t(key)}</Link></li>)}<li><Link to="/login" className="hover:text-white hover:underline">{t('auth.login')}</Link></li></ul></nav>
+        <nav aria-label={t('land.foot.platform')}><h2 className="mb-3 text-[15px] text-accent-soft">{t('land.foot.platform')}</h2><ul className="space-y-2">{anchors.map(([href, key]) => <li key={href}><a href={href} className="hover:text-white hover:underline">{t(key)}</a></li>)}</ul></nav>
+        <nav aria-label={t('land.foot.join')}><h2 className="mb-3 text-[15px] text-accent-soft">{t('land.foot.join')}</h2><ul className="space-y-2">{joins.map(([to, key]) => <li key={to}><Link to={to} className="hover:text-white hover:underline">{t(key)}</Link></li>)}<li><Link to="/login" className="hover:text-white hover:underline">{t('auth.login')}</Link></li></ul></nav>
       </div>
     </footer>
   );

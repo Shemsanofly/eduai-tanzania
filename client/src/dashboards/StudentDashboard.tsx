@@ -36,15 +36,15 @@ export default function StudentDashboard() {
           ]} />
           <div className="mt-9 grid gap-x-8 gap-y-9 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
             <div className="min-w-0 space-y-9">
-              <Section title={t('student.results')} action={<Link to="/app/progress" className="font-semibold text-teal-dark hover:underline">{t('nav.progress')}</Link>}>
+              <Section title={t('student.results')} action={<Link to="/app/progress" className="font-semibold text-brand-dark hover:underline">{t('nav.progress')}</Link>}>
                 {timeline.length ? <Panel><ScoreLine points={timeline} label={t('student.results')} /></Panel> : <EmptyState title={t('student.noResults')} body={t('student.noResultsBody')} saying="Haba na haba hujaza kibaba" />}
               </Section>
-              <Section title={t('courses.mine')} action={<Link to="/app/courses" className="font-semibold text-teal-dark hover:underline">{t('student.findCourses')}</Link>}>
+              <Section title={t('courses.mine')} action={<Link to="/app/courses" className="font-semibold text-brand-dark hover:underline">{t('student.findCourses')}</Link>}>
                 {courses.length ? (
                   <Rows>
                     {courses.map((c) => (
                       <li key={c.courseId}>
-                        <Link to={`/app/courses/${c.courseId}`} className="grid grid-cols-[minmax(0,1fr)_minmax(7.5rem,auto)] gap-x-4 gap-y-2 px-5 py-4 hover:bg-teal-wash/50">
+                        <Link to={`/app/courses/${c.courseId}`} className="grid grid-cols-[minmax(0,1fr)_minmax(7.5rem,auto)] gap-x-4 gap-y-2 px-5 py-4 hover:bg-brand-wash/50">
                           <span className="font-semibold text-navy">{c.title}</span>
                           <span className="text-right text-[15px] tabular-nums">{percent(c.average)}</span>
                           <div className="self-center"><Progress value={c.progress} label={`${t('common.progress')}: ${c.title}`} /></div>
@@ -62,7 +62,7 @@ export default function StudentDashboard() {
                   <Rows>
                     {upcoming.map((work) => (
                       <li key={work.id}>
-                        <Link to={`/app/assignments/${work.id}`} className="block px-5 py-3.5 hover:bg-teal-wash/50">
+                        <Link to={`/app/assignments/${work.id}`} className="block px-5 py-3.5 hover:bg-brand-wash/50">
                           <span className="block font-semibold text-navy">{work.title}</span>
                           <span className="text-sm text-muted">{work.course.title}, {inline(t('work.due', { date: date(work.dueDate, false) }))}</span>
                         </Link>
@@ -74,7 +74,7 @@ export default function StudentDashboard() {
               <Section title={t('student.plan')}>
                 {recommendations.length ? recommendations.slice(0, 2).map((plan) => (
                   <Panel key={plan.id} className="mb-3">
-                    <p className="text-sm font-semibold text-teal-dark">{plan.course.title}</p>
+                    <p className="text-sm font-semibold text-brand-dark">{plan.course.title}</p>
                     <p className="mt-1 mb-4 line-clamp-3">{plan.content}</p>
                     <Progress value={plan.total ? (plan.done / plan.total) * 100 : 0} label={t('student.plan')} />
                     <div className="mt-3 flex items-center justify-between gap-3">
@@ -97,7 +97,7 @@ export default function StudentDashboard() {
                   <Rows>
                     {recent.slice(0, 5).map((r) => (
                       <li key={r.id}>
-                        <Link to={`/app/attempts/${r.id}`} className="flex items-center justify-between gap-4 px-5 py-3 hover:bg-teal-wash/50">
+                        <Link to={`/app/attempts/${r.id}`} className="flex items-center justify-between gap-4 px-5 py-3 hover:bg-brand-wash/50">
                           <span className="min-w-0"><span className="block truncate">{r.assignment.title}</span><span className="text-sm text-muted">{date(r.submittedAt, false)}</span></span>
                           {r.status === 'SUBMITTED' ? <Badge tone="amber">{t('work.marking')}</Badge> : <span className="numeral text-lg font-semibold text-navy">{percent(r.score)}</span>}
                         </Link>

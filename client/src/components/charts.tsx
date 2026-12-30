@@ -4,9 +4,9 @@ import { Bar, BarChart, CartesianGrid, LabelList, Legend, Line, LineChart, Respo
 import { useI18n } from '@/i18n';
 
 /** Checked with a colour-vision simulation: neighbouring series stay apart for every common type of colour blindness. */
-export const SERIES = ['#008A7E', '#C08008', '#4A5FA8'] as const;
-const MUTED = '#536872';
-const GRID = '#e2e6e4';
+export const SERIES = ['#2F6AE0', '#C08008', '#A03A7A'] as const;
+const MUTED = '#566178';
+const GRID = '#e0e5ef';
 const axis = { tick: { fill: MUTED, fontSize: 13 }, axisLine: false, tickLine: false } as const;
 
 /** Every chart also exists as a table, for screen readers and for anyone who wants the exact figures. */
@@ -18,7 +18,7 @@ function Figure({ label, height, head, rows, children }: { label: string; height
         <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 320, height }}>{children as never}</ResponsiveContainer>
       </div>
       <details className="mt-3 text-sm">
-        <summary className="text-teal-dark underline-offset-2 hover:underline">{t('common.showTable')}</summary>
+        <summary className="text-brand-dark underline-offset-2 hover:underline">{t('common.showTable')}</summary>
         <div className="mt-2 max-h-64 overflow-auto">
           <table className="w-full text-left">
             <thead><tr>{head.map((h) => <th key={h} scope="col" className="border-b border-line py-1.5 pr-4 font-semibold text-muted">{h}</th>)}</tr></thead>
@@ -76,7 +76,7 @@ export function UsageLines({ rows, series, label }: { rows: { day: string; [key:
         <XAxis dataKey="day" {...axis} tickFormatter={(d: string) => date(d, false)} minTickGap={28} padding={{ left: 14, right: 4 }} />
         <YAxis allowDecimals={false} {...axis} />
         <Tooltip cursor={{ stroke: MUTED, strokeDasharray: '3 3' }} content={(props) => <Tip {...(props as never as TooltipContentProps<number, string>)} title={(row) => date(String(row.day))} />} />
-        <Legend iconType="circle" iconSize={9} wrapperStyle={{ fontSize: 14, paddingTop: 8 }} formatter={(name: string) => <span style={{ color: '#17323c' }}>{name}</span>} />
+        <Legend iconType="circle" iconSize={9} wrapperStyle={{ fontSize: 14, paddingTop: 8 }} formatter={(name: string) => <span style={{ color: '#1b2942' }}>{name}</span>} />
         {series.map((s, i) => <Line key={s.key} type="linear" dataKey={s.key} name={s.name} stroke={SERIES[i]} strokeWidth={2} dot={false} activeDot={{ r: 5 }} isAnimationActive={!still} animationDuration={700} />)}
       </LineChart>
     </Figure>
@@ -99,7 +99,7 @@ export function Columns({ data, label, unit }: { data: { name: string; value: nu
         {narrow ? <XAxis type="number" hide allowDecimals={false} /> : <YAxis hide allowDecimals={false} />}
         <Tooltip cursor={{ fill: '#e8f4f599' }} content={(props) => <Tip {...(props as never as TooltipContentProps<number, string>)} title={(row) => String(row.name)} />} />
         <Bar dataKey="value" name={unit} fill={SERIES[0]} radius={narrow ? [0, 6, 6, 0] : [6, 6, 0, 0]} maxBarSize={narrow ? 22 : 44} isAnimationActive={!still} animationDuration={600}>
-          <LabelList dataKey="value" position={narrow ? 'right' : 'top'} fill="#17323c" fontSize={14} fontWeight={600} />
+          <LabelList dataKey="value" position={narrow ? 'right' : 'top'} fill="#1b2942" fontSize={14} fontWeight={600} />
         </Bar>
       </BarChart>
     </Figure>
@@ -115,7 +115,7 @@ export function TopicBars({ topics }: { topics: { topic: string; mastery: number
         <li key={topic}>
           <div className="mb-1.5 flex justify-between gap-4 text-[15px]"><span>{topic}</span><span className={`tabular-nums ${mastery === null ? 'text-muted' : 'font-semibold'}`}>{percent(mastery)}</span></div>
           <div className="h-2 rounded-full bg-sand" role="img" aria-label={`${topic}: ${mastery === null ? t('common.noValue') : `${Math.round(mastery)}%`}`}>
-            {mastery !== null && <div className={`h-full rounded-full ${mastery < 50 ? 'bg-brick' : 'bg-tide'}`} style={{ width: `${Math.max(mastery, 2)}%` }} />}
+            {mastery !== null && <div className={`h-full rounded-full ${mastery < 50 ? 'bg-brick' : 'bg-chart'}`} style={{ width: `${Math.max(mastery, 2)}%` }} />}
           </div>
         </li>
       ))}

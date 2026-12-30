@@ -26,7 +26,7 @@ function SideNav({ onNavigate }: { onNavigate?: () => void }) {
               {({ isActive }) => (
                 <>
                   {isActive && <motion.span layoutId={onNavigate ? 'nav-mobile' : 'nav'} className="absolute inset-0 rounded-md bg-white/12 ring-1 ring-white/12" transition={{ type: 'spring', stiffness: 480, damping: 38 }} />}
-                  <Icon className={`relative size-5 shrink-0 ${isActive ? 'text-lagoon' : ''}`} aria-hidden /><span className="relative">{t(label)}</span>
+                  <Icon className={`relative size-5 shrink-0 ${isActive ? 'text-accent' : ''}`} aria-hidden /><span className="relative">{t(label)}</span>
                 </>
               )}
             </NavLink>
@@ -85,7 +85,7 @@ export function AppLayout() {
           <NotificationBell />
           <Menu.Root modal={false}>
             <Menu.Trigger className="flex items-center gap-2 rounded-full p-1.5 hover:bg-sand sm:pr-3" aria-label={t('nav.account', { name: user.fullName })}>
-              <span className="grid size-8 place-items-center rounded-full bg-lagoon text-[13px] font-bold text-navy" aria-hidden>{initials}</span>
+              <span className="grid size-8 place-items-center rounded-full bg-accent text-[13px] font-bold text-navy" aria-hidden>{initials}</span>
               <span className="hidden text-left text-[15px] leading-tight sm:block"><span className="font-semibold text-navy">{user.fullName}</span><br /><span className="text-[13px] text-muted">{t(`role.${user.role}`)}</span></span>
               <ChevronDown className="hidden size-4 text-muted sm:block" aria-hidden />
             </Menu.Trigger>

@@ -22,8 +22,8 @@ export function RichText({ text }: { text: string }) {
     <div className="space-y-3 leading-relaxed">
       {blocks.filter((b) => b.lines.length).map((b, i) => {
         if (b.kind === 'h') return <p key={i} className="font-display text-lg font-semibold text-navy">{bold(b.lines[0]!)}</p>;
-        if (b.kind === 'ol') return <ol key={i} start={b.start} className="list-decimal space-y-1.5 pl-6 marker:font-semibold marker:text-teal-dark">{b.lines.map((l, j) => <li key={j}>{bold(l)}</li>)}</ol>;
-        if (b.kind === 'ul') return <ul key={i} className="list-disc space-y-1.5 pl-6 marker:text-teal">{b.lines.map((l, j) => <li key={j}>{bold(l)}</li>)}</ul>;
+        if (b.kind === 'ol') return <ol key={i} start={b.start} className="list-decimal space-y-1.5 pl-6 marker:font-semibold marker:text-brand-dark">{b.lines.map((l, j) => <li key={j}>{bold(l)}</li>)}</ol>;
+        if (b.kind === 'ul') return <ul key={i} className="list-disc space-y-1.5 pl-6 marker:text-brand">{b.lines.map((l, j) => <li key={j}>{bold(l)}</li>)}</ul>;
         return <p key={i}>{b.lines.map((l, j) => <span key={j}>{j > 0 && <br />}{bold(l)}</span>)}</p>;
       })}
     </div>

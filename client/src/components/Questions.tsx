@@ -22,8 +22,8 @@ export function QuestionInput({ question, number, value, onChange, disabled }: {
         <legend className="mb-4 block w-full">{legend}</legend>
         <div className="space-y-2">
           {choices.map((choice) => (
-            <label key={choice.value} className="flex cursor-pointer items-start gap-3 rounded-md border border-edge bg-white px-4 py-3 transition-colors hover:border-navy has-checked:border-teal has-checked:bg-teal-wash has-disabled:cursor-default">
-              <input type="radio" name={id} value={choice.value} checked={value === choice.value} onChange={() => onChange(choice.value)} className="mt-1 size-4 shrink-0 accent-teal" />
+            <label key={choice.value} className="flex cursor-pointer items-start gap-3 rounded-md border border-edge bg-white px-4 py-3 transition-colors hover:border-navy has-checked:border-brand has-checked:bg-brand-wash has-disabled:cursor-default">
+              <input type="radio" name={id} value={choice.value} checked={value === choice.value} onChange={() => onChange(choice.value)} className="mt-1 size-4 shrink-0 accent-brand" />
               <span>{choice.text}</span>
             </label>
           ))}
@@ -54,5 +54,5 @@ export function useReadableAnswer() {
 
 export function Verdict({ correct, label }: { correct: boolean; label?: string }) {
   const { t } = useI18n();
-  return <span className={`inline-flex items-center gap-1.5 text-[15px] font-semibold ${correct ? 'text-teal-dark' : 'text-brick'}`}>{correct ? <Check className="size-4.5" aria-hidden /> : <X className="size-4.5" aria-hidden />}{label ?? t(correct ? 'result.correct' : 'result.wrong')}</span>;
+  return <span className={`inline-flex items-center gap-1.5 text-[15px] font-semibold ${correct ? 'text-brand-dark' : 'text-brick'}`}>{correct ? <Check className="size-4.5" aria-hidden /> : <X className="size-4.5" aria-hidden />}{label ?? t(correct ? 'result.correct' : 'result.wrong')}</span>;
 }

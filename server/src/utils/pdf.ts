@@ -1,9 +1,9 @@
 import PDFDocument from 'pdfkit';
 
-const NAVY = '#051F29';
-const TEAL = '#186E80';
-const MUTED = '#536872';
-const LINE = '#E2E6E4';
+const NAVY = '#0A1C40';
+const BRAND = '#2558C9';
+const MUTED = '#566178';
+const LINE = '#E0E5EF';
 const LEFT = 50;
 
 export interface PdfTable {
@@ -24,8 +24,8 @@ export class PdfBuilder {
 
   constructor(title: string, subtitle: string) {
     this.doc.info.Title = printable(title);
-    this.doc.rect(0, 0, this.doc.page.width, 8).fill(TEAL);
-    this.doc.fillColor(TEAL).font('Helvetica-Bold').fontSize(10).text('EduAI Tanzania', LEFT, 34);
+    this.doc.rect(0, 0, this.doc.page.width, 8).fill(BRAND);
+    this.doc.fillColor(BRAND).font('Helvetica-Bold').fontSize(10).text('EduAI Tanzania', LEFT, 34);
     this.doc.fillColor(NAVY).fontSize(20).text(printable(title), LEFT, 52);
     this.doc.fillColor(MUTED).font('Helvetica').fontSize(10).text(printable(subtitle));
     this.doc.moveDown(1);

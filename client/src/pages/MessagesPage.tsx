@@ -29,9 +29,9 @@ export function MessagesPage() {
             <ul className={`divide-y divide-line overflow-y-auto border-line lg:border-r ${threadId ? 'max-lg:hidden' : ''}`}>
               {list.map((thread) => (
                 <li key={thread.id}>
-                  <Link to={`/app/messages/${thread.id}`} aria-current={thread.id === threadId ? 'page' : undefined} className="block px-4 py-3.5 hover:bg-sand/60 focus-visible:-outline-offset-2 aria-[current=page]:bg-teal-wash">
+                  <Link to={`/app/messages/${thread.id}`} aria-current={thread.id === threadId ? 'page' : undefined} className="block px-4 py-3.5 hover:bg-sand/60 focus-visible:-outline-offset-2 aria-[current=page]:bg-brand-wash">
                     <span className="flex items-baseline justify-between gap-3"><span className="truncate font-semibold text-navy">{thread.with}</span><span className="shrink-0 text-[13px] text-muted">{date(thread.updatedAt, false)}</span></span>
-                    <span className="block text-sm text-teal-dark">{t('messages.about', { name: thread.student })}</span>
+                    <span className="block text-sm text-brand-dark">{t('messages.about', { name: thread.student })}</span>
                     <span className="flex items-center gap-2"><span className={`truncate text-sm ${thread.unread ? 'font-semibold' : 'text-muted'}`}>{thread.lastMessage}</span>{thread.unread > 0 && <span className="grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-brick px-1.5 text-xs font-bold text-white">{thread.unread}</span>}</span>
                   </Link>
                 </li>

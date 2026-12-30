@@ -58,7 +58,7 @@ function Grid({ courses }: { courses: Course[] }) {
   return (
     <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
       {courses.map((c) => (
-        <li key={c.id} className="panel relative flex flex-col p-5 transition-colors hover:border-teal">
+        <li key={c.id} className="panel relative flex flex-col p-5 transition-colors hover:border-brand">
           <div className="flex items-start justify-between gap-3">
             <h3 className="text-lg"><Link to={`/app/courses/${c.id}`} className="after:absolute after:inset-0 after:rounded-lg">{c.title}</Link></h3>
             {!c.active ? <Badge tone="amber">{t('courses.closed')}</Badge> : <Badge>{t('common.form', { form: c.form })}</Badge>}

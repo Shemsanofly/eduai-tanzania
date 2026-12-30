@@ -6,6 +6,8 @@ export const people = {
   'auth.noAccount': ['New here?', 'Mgeni hapa?'],
   'auth.haveAccount': ['Already registered?', 'Umeshajisajili?'],
   'auth.password': ['Password', 'Nenosiri'],
+  'auth.showPassword': ['Show password', 'Onyesha nenosiri'],
+  'auth.hidePassword': ['Hide password', 'Ficha nenosiri'],
   'auth.passwordHint': ['At least 8 characters', 'Angalau herufi 8'],
   'auth.forgot': ['Forgot your password? Your school administrator can give you a new one.', 'Umesahau nenosiri? Msimamizi wa shule yako anaweza kukupa jipya.'],
   'auth.fact.approved': ['A teacher approves every AI study plan', 'Mwalimu huidhinisha kila mpango wa kujisomea wa AI'],

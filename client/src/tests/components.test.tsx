@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import { QuestionInput } from '@/components/Questions';
 import { RichText } from '@/components/RichText';
+import { PasswordInput } from '@/components/ui';
 import { AttemptResult } from '@/pages/student';
 
 describe('RichText', () => {
@@ -14,6 +15,22 @@ describe('RichText', () => {
     expect(container.querySelector('strong')).toHaveTextContent('5');
     expect(container.querySelector('img')).toBeNull();
     expect(container).toHaveTextContent('<img src=x');
+  });
+});
+
+describe('PasswordInput', () => {
+  it('hides the password until its owner asks to see it, and never sends the form by itself', async () => {
+    let sent = 0;
+    render(<form onSubmit={() => { sent += 1; }}><PasswordInput name="password" label="Password" /></form>);
+    const field = screen.getByLabelText('Password');
+    await userEvent.type(field, 'Elimu2026!');
+    expect(field).toHaveAttribute('type', 'password');
+    await userEvent.click(screen.getByRole('button', { name: 'Show password' }));
+    expect(field).toHaveAttribute('type', 'text');
+    expect(field).toHaveValue('Elimu2026!');
+    await userEvent.click(screen.getByRole('button', { name: 'Hide password' }));
+    expect(field).toHaveAttribute('type', 'password');
+    expect(sent).toBe(0);
   });
 });
 

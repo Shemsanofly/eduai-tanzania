@@ -35,12 +35,12 @@ function View({ material }: { material: Material }) {
       <PageHeader title={material.title} actions={role === 'TEACHER' && (
         <><Button variant="outline" icon={Pencil} onClick={() => setDialog('edit')}>{t('common.edit')}</Button><Button variant="dangerQuiet" icon={Trash2} onClick={() => setDialog('delete')}>{t('common.delete')}</Button></>
       )}>
-        <Link to={`/app/courses/${material.courseId}`} className="text-teal-dark hover:underline">{t('result.backToCourse')}</Link>
+        <Link to={`/app/courses/${material.courseId}`} className="text-brand-dark hover:underline">{t('result.backToCourse')}</Link>
         {material.description && <p className="mt-2">{material.description}</p>}
       </PageHeader>
       <Panel className="sm:!p-8">
         {material.type === 'NOTE' && <div className="text-[17px]"><RichText text={material.body ?? ''} /></div>}
-        {material.type === 'LINK' && material.url && <a href={material.url} target="_blank" rel="noreferrer noopener" className="inline-flex min-h-11 items-center gap-2 rounded-md bg-teal px-4.5 font-semibold text-white hover:bg-teal-dark"><ExternalLink className="size-4" aria-hidden />{t('material.openLink')}</a>}
+        {material.type === 'LINK' && material.url && <a href={material.url} target="_blank" rel="noreferrer noopener" className="inline-flex min-h-11 items-center gap-2 rounded-md bg-brand px-4.5 font-semibold text-white hover:bg-brand-dark"><ExternalLink className="size-4" aria-hidden />{t('material.openLink')}</a>}
         {material.type === 'VIDEO' && <VideoPlayer id={material.id} title={material.title} />}
         {material.fileName && (
           <div className="mt-5 flex flex-wrap items-center gap-4 first:mt-0">

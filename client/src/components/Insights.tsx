@@ -4,7 +4,7 @@ import { useApi, useSubscription } from '@/hooks/useApi';
 import { useI18n } from '@/i18n';
 import type { Insights as Data } from '@/services/types';
 
-const icons = { good: [CircleCheck, 'text-teal'], attention: [CircleAlert, 'text-brick'], neutral: [Info, 'text-muted'] } as const;
+const icons = { good: [CircleCheck, 'text-brand'], attention: [CircleAlert, 'text-brick'], neutral: [Info, 'text-muted'] } as const;
 
 export function Insights({ path }: { path: string }) {
   const { t, language } = useI18n();

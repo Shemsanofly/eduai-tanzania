@@ -9,7 +9,7 @@ import { useAction, useApi, useDownload } from '@/hooks/useApi';
 import { useI18n, type TextKey } from '@/i18n';
 import type { CurrentSubscription, MobileProvider, Payment, Plan, SubStatus } from '@/services/types';
 
-const tone: Record<SubStatus, Tone> = { ACTIVE: 'teal', PENDING_PAYMENT: 'amber', VERIFYING: 'amber', PAYMENT_FAILED: 'brick', EXPIRED: 'brick', CANCELLED: 'plain' };
+const tone: Record<SubStatus, Tone> = { ACTIVE: 'blue', PENDING_PAYMENT: 'amber', VERIFYING: 'amber', PAYMENT_FAILED: 'brick', EXPIRED: 'brick', CANCELLED: 'plain' };
 
 export function SubscriptionSummary({ current }: { current: CurrentSubscription }) {
   const { t, pick, date, has } = useI18n();
@@ -20,7 +20,7 @@ export function SubscriptionSummary({ current }: { current: CurrentSubscription 
   const Icon = s.status === 'ACTIVE' ? CircleCheck : s.status === 'PENDING_PAYMENT' || s.status === 'VERIFYING' ? Clock : CircleX;
   return (
     <div className="panel flex items-start gap-4 p-5">
-      <Icon className={`mt-0.5 size-7 shrink-0 ${s.status === 'ACTIVE' ? 'text-teal' : tone[s.status] === 'brick' ? 'text-brick' : 'text-marigold-ink'}`} aria-hidden />
+      <Icon className={`mt-0.5 size-7 shrink-0 ${s.status === 'ACTIVE' ? 'text-brand' : tone[s.status] === 'brick' ? 'text-brick' : 'text-marigold-ink'}`} aria-hidden />
       <div>
         <h2 className="flex flex-wrap items-center gap-2.5 text-xl">{pick(s.plan.nameEn, s.plan.nameSw)} <Badge tone={tone[s.status]}>{t(`sub.status.${s.status}`)}</Badge></h2>
         <p className="mt-1">
@@ -74,7 +74,7 @@ export function SubscriptionPage() {
                     {({ plans: list }) => (
                       <ul className="grid gap-4 md:grid-cols-3">
                         {list.map((plan) => (
-                          <li key={plan.id} className={`panel flex flex-col p-6 ${plan.featured ? '!border-2 !border-teal' : ''}`}>
+                          <li key={plan.id} className={`panel flex flex-col p-6 ${plan.featured ? '!border-2 !border-brand' : ''}`}>
                             <h3 className="text-xl">{pick(plan.nameEn, plan.nameSw)}</h3>
                             <p className="numeral mt-2 text-3xl font-semibold text-navy">{money(plan.priceTzs)}</p>
                             <p className="text-[15px] text-muted">{n('count.days', plan.durationDays)}</p>
@@ -116,7 +116,7 @@ function PayForm({ plan, mode, subscriptionId, onClose }: Paying & { subscriptio
         <legend className="mb-2 text-sm font-semibold">{t('sub.provider')}</legend>
         <div className="grid grid-cols-3 gap-2.5">
           {providers.map((p) => (
-            <label key={p} className="flex min-h-14 cursor-pointer items-center justify-center rounded-md border border-edge px-2 text-center text-[15px] font-semibold text-navy has-checked:border-teal has-checked:bg-teal-wash has-focus-visible:outline-2 has-focus-visible:outline-teal">
+            <label key={p} className="flex min-h-14 cursor-pointer items-center justify-center rounded-md border border-edge px-2 text-center text-[15px] font-semibold text-navy has-checked:border-brand has-checked:bg-brand-wash has-focus-visible:outline-2 has-focus-visible:outline-brand">
               <input type="radio" name="provider" className="sr-only" checked={provider === p} onChange={() => setProvider(p)} />{t(`provider.${p}`)}
             </label>
           ))}
@@ -175,7 +175,7 @@ function PaymentHistory() {
                   <td>{pick(p.planName, p.planNameSw)}<br /><span className="text-[13px] text-muted">{p.reference}</span></td>
                   <td className="whitespace-nowrap tabular-nums">{money(p.amount)}</td>
                   <td>{t(`provider.${p.provider}`)}{p.simulated && <span className="block text-[13px] text-muted">{t('sub.simulated')}</span>}</td>
-                  <td><Badge tone={p.status === 'VERIFIED' ? 'teal' : p.status === 'FAILED' ? 'brick' : 'amber'}>{t(`sub.pay.${p.status}`)}</Badge>{has(reason) && <span className="mt-1 block max-w-56 text-[13px] text-muted">{t(reason as TextKey)}</span>}</td>
+                  <td><Badge tone={p.status === 'VERIFIED' ? 'blue' : p.status === 'FAILED' ? 'brick' : 'amber'}>{t(`sub.pay.${p.status}`)}</Badge>{has(reason) && <span className="mt-1 block max-w-56 text-[13px] text-muted">{t(reason as TextKey)}</span>}</td>
                   <td>{p.receiptNumber ? <Button small variant="quiet" icon={Download} aria-label={`${t('sub.receipt')} ${p.receiptNumber}`} busy={download.isPending} onClick={() => download.mutate(`/payments/${p.id}/receipt.pdf?lang=${language}`)}>PDF</Button> : '-'}</td>
                 </tr>
               );

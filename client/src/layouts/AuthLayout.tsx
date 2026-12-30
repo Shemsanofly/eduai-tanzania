@@ -11,7 +11,7 @@ export function AuthLayout({ title, intro, children, wide }: { title: string; in
   usePageTitle(title);
   const facts = [[ShieldCheck, 'auth.fact.approved'], [Languages, 'auth.fact.languages'], [Smartphone, 'auth.fact.phone']] as const;
   return (
-    <div className="min-h-dvh bg-linear-to-b from-teal-wash to-paper to-70% px-3 pb-12 sm:px-6">
+    <div className="min-h-dvh bg-linear-to-b from-brand-wash to-paper to-70% px-3 pb-12 sm:px-6">
       <header className="mx-auto flex h-15 max-w-5xl translate-y-3 items-center justify-between rounded-full border border-line bg-white pr-2.5 pl-3 shadow-soft">
         <Link to="/" aria-label={t('nav.home')} className="rounded-full"><Logo /></Link>
         <LanguageSwitch />
@@ -25,7 +25,7 @@ export function AuthLayout({ title, intro, children, wide }: { title: string; in
           <Diamonds centre className="mx-auto my-9 w-52" />
           <ul className="space-y-2.5">
             {facts.map(([Icon, key]) => (
-              <li key={key} className="flex items-center gap-3 rounded-md border border-white/12 bg-white/6 px-3.5 py-3 text-[15px]"><Icon className="size-5 shrink-0 text-lagoon" aria-hidden />{t(key)}</li>
+              <li key={key} className="flex items-center gap-3 rounded-md border border-white/12 bg-white/6 px-3.5 py-3 text-[15px]"><Icon className="size-5 shrink-0 text-accent" aria-hidden />{t(key)}</li>
             ))}
           </ul>
         </aside>

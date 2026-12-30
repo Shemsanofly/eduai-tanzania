@@ -46,7 +46,7 @@ export function TutorPage() {
     <>
       <PageHeader title={t('tutor.title')} actions={openId && <Button variant="outline" icon={Plus} onClick={() => start(null)}>{t('tutor.new')}</Button>} />
       {status.data && (
-        <p className={`mb-5 flex items-start gap-3 rounded-lg px-4 py-3 text-[15px] ${status.data.live ? 'bg-teal-wash text-teal-dark' : 'bg-marigold-wash text-marigold-ink'}`}>
+        <p className={`mb-5 flex items-start gap-3 rounded-lg px-4 py-3 text-[15px] ${status.data.live ? 'bg-brand-wash text-brand-dark' : 'bg-marigold-wash text-marigold-ink'}`}>
           {status.data.live ? <Info className="mt-0.5 size-5 shrink-0" aria-hidden /> : <FlaskConical className="mt-0.5 size-5 shrink-0" aria-hidden />}{t(status.data.live ? 'tutor.live' : 'tutor.demo')}
         </p>
       )}
@@ -65,7 +65,7 @@ export function TutorPage() {
             {openId && !current.data && !pending && <Loaded query={current}>{() => null}</Loaded>}
             {messages.map((m) => <Bubble key={m.id} message={m} />)}
             {pending && <Bubble message={{ id: 'pending', sender: 'STUDENT', content: pending, provider: null }} />}
-            {ask.isPending && <p className="flex items-center gap-2.5 text-[15px] text-muted"><span className="flex gap-1" aria-hidden>{[0, 1, 2].map((i) => <motion.span key={i} className="size-2 rounded-full bg-teal" animate={{ opacity: [0.25, 1, 0.25] }} transition={{ repeat: Infinity, duration: 1.1, delay: i * 0.18 }} />)}</span>{t('tutor.thinking')}</p>}
+            {ask.isPending && <p className="flex items-center gap-2.5 text-[15px] text-muted"><span className="flex gap-1" aria-hidden>{[0, 1, 2].map((i) => <motion.span key={i} className="size-2 rounded-full bg-brand" animate={{ opacity: [0.25, 1, 0.25] }} transition={{ repeat: Infinity, duration: 1.1, delay: i * 0.18 }} />)}</span>{t('tutor.thinking')}</p>}
             {!!ask.error && <div className="space-y-3"><FormError error={ask.error} />{topics && <div><p className="mb-2 text-sm font-semibold">{t('tutor.topics')}</p><div className="flex flex-wrap gap-2">{topics.map((topic) => <Button key={topic} small variant="outline" onClick={() => setDraft(topic)}>{topic}</Button>)}</div></div>}</div>}
             <div ref={end} />
           </div>
@@ -87,7 +87,7 @@ export function TutorPage() {
             <ul className="space-y-1">
               <AnimatePresence initial={false}>
                 {list.data.conversations.map((c) => (
-                  <motion.li key={c.id} exit={{ opacity: 0 }} className={`flex items-center rounded-md ${c.id === openId ? 'bg-teal-wash' : 'hover:bg-sand'}`}>
+                  <motion.li key={c.id} exit={{ opacity: 0 }} className={`flex items-center rounded-md ${c.id === openId ? 'bg-brand-wash' : 'hover:bg-sand'}`}>
                     <button type="button" onClick={() => start(c.id)} aria-current={c.id === openId || undefined} className="min-w-0 flex-1 px-3 py-2 text-left"><span className="block truncate text-[15px]">{c.title}</span><span className="text-[13px] text-muted">{date(c.updatedAt, false)}</span></button>
                     <button type="button" onClick={() => setDeleting(c.id)} aria-label={`${t('common.delete')}: ${c.title}`} className="mr-1 rounded p-2 text-muted hover:text-brick"><Trash2 className="size-4" /></button>
                   </motion.li>
@@ -107,7 +107,7 @@ function Bubble({ message }: { message: Message }) {
   if (message.sender === 'STUDENT') return <p className="ml-auto w-fit max-w-[85%] rounded-lg rounded-br-sm bg-navy px-4 py-2.5 whitespace-pre-line text-white">{message.content}</p>;
   return (
     <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2 }} className="max-w-[44rem]">
-      <div className="mb-2"><Badge tone={message.provider === 'DEMO' ? 'amber' : 'teal'} icon={message.provider === 'DEMO' ? FlaskConical : undefined}>{t(message.provider === 'DEMO' ? 'tutor.demoReply' : 'tutor.liveReply')}</Badge></div>
+      <div className="mb-2"><Badge tone={message.provider === 'DEMO' ? 'amber' : 'blue'} icon={message.provider === 'DEMO' ? FlaskConical : undefined}>{t(message.provider === 'DEMO' ? 'tutor.demoReply' : 'tutor.liveReply')}</Badge></div>
       <RichText text={message.content} />
     </motion.div>
   );

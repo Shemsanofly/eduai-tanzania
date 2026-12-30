@@ -2,7 +2,7 @@ import { useMutation } from '@tanstack/react-query';
 import { Building2, CircleCheck, GraduationCap, Presentation, Users } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { Button, ButtonLink, FormError, Input, Select, TagInput } from '@/components/ui';
+import { Button, ButtonLink, FormError, Input, PasswordInput, Select, TagInput } from '@/components/ui';
 import { useAuth } from '@/contexts/AuthContext';
 import { useI18n } from '@/i18n';
 import { AuthLayout } from '@/layouts/AuthLayout';
@@ -27,11 +27,11 @@ export function LoginPage() {
   });
   if (user) return <Navigate to={pageOf(user.id)} replace />;
   return (
-    <AuthLayout title={t('auth.loginTitle')} intro={<>{t('auth.noAccount')} <Link to="/register" className="font-semibold text-teal-dark underline underline-offset-2">{t('auth.register')}</Link></>}>
+    <AuthLayout title={t('auth.loginTitle')} intro={<>{t('auth.noAccount')} <Link to="/register" className="font-semibold text-brand-dark underline underline-offset-2">{t('auth.register')}</Link></>}>
       <form className="space-y-5" onSubmit={(e) => login.mutate(values(e))}>
         <FormError error={login.error} />
         <Input name="email" type="email" label={t('field.email')} autoComplete="email" autoFocus />
-        <Input name="password" type="password" label={t('auth.password')} autoComplete="current-password" />
+        <PasswordInput name="password" label={t('auth.password')} autoComplete="current-password" />
         <Button type="submit" busy={login.isPending} className="w-full">{t('auth.login')}</Button>
         <p className="text-sm text-muted">{t('auth.forgot')}</p>
       </form>
@@ -62,7 +62,7 @@ export function RegisterPage() {
   if (register.data && 'status' in register.data) {
     return (
       <AuthLayout title={t('auth.pendingTitle')}>
-        <CircleCheck className="mb-4 size-10 text-teal" aria-hidden />
+        <CircleCheck className="mb-4 size-10 text-brand" aria-hidden />
         <p className="mb-6 text-lg">{t('auth.pendingBody')}</p>
         <ButtonLink to="/login" variant="outline">{t('auth.toLogin')}</ButtonLink>
       </AuthLayout>
@@ -76,15 +76,15 @@ export function RegisterPage() {
   const choose = (next: Kind) => { register.reset(); setTags([]); setNoSubject(false); setParams({ as: next }, { replace: true }); };
 
   return (
-    <AuthLayout wide title={t('auth.registerTitle')} intro={<>{t('auth.haveAccount')} <Link to="/login" className="font-semibold text-teal-dark underline underline-offset-2">{t('auth.login')}</Link></>}>
+    <AuthLayout wide title={t('auth.registerTitle')} intro={<>{t('auth.haveAccount')} <Link to="/login" className="font-semibold text-brand-dark underline underline-offset-2">{t('auth.login')}</Link></>}>
       <form onSubmit={submit}>
         <fieldset className="mb-7">
           <legend className="mb-2 text-sm font-semibold">{t('auth.iAm')}</legend>
           <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
             {kinds.map(({ id, icon: Icon }) => (
-              <label key={id} className="flex cursor-pointer flex-col items-start gap-2 rounded-lg border border-edge bg-white p-3.5 text-[15px] font-semibold text-navy transition-colors hover:border-navy has-checked:border-teal has-checked:bg-teal-wash has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-teal">
+              <label key={id} className="flex cursor-pointer flex-col items-start gap-2 rounded-lg border border-edge bg-white p-3.5 text-[15px] font-semibold text-navy transition-colors hover:border-navy has-checked:border-brand has-checked:bg-brand-wash has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand">
                 <input type="radio" name="kind" className="sr-only" checked={kind === id} onChange={() => choose(id)} />
-                <Icon className="size-5.5 text-teal" aria-hidden />{t(`auth.kind.${id}`)}
+                <Icon className="size-5.5 text-brand" aria-hidden />{t(`auth.kind.${id}`)}
               </label>
             ))}
           </div>
@@ -108,7 +108,7 @@ export function RegisterPage() {
           {kind === 'school' && <Input name="position" label={t('auth.position')} />}
           <Input name="phone" type="tel" label={t('auth.phone')} optional={kind === 'student' || kind === 'teacher'} autoComplete="tel" placeholder="0754 123 456" />
           <Input name="email" type="email" label={t('field.email')} autoComplete="email" />
-          <Input name="password" type="password" label={t('auth.password')} hint={t('auth.passwordHint')} minLength={8} autoComplete="new-password" />
+          <PasswordInput name="password" label={t('auth.password')} hint={t('auth.passwordHint')} minLength={8} autoComplete="new-password" />
           {kind === 'student' && <TagInput label={t('auth.interests')} hint={t('auth.interestsHint')} optional wrapper="sm:col-span-2" value={tags} onChange={setTags} />}
           {kind === 'teacher' && <TagInput label={t('auth.subjects')} wrapper="sm:col-span-2" value={tags} onChange={(next) => { setTags(next); setNoSubject(false); }} />}
         </div>

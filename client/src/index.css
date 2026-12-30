@@ -4,21 +4,21 @@
   --font-sans: 'Manrope Variable', ui-sans-serif, system-ui, sans-serif;
   --font-display: 'Fraunces Variable', ui-serif, Georgia, serif;
 
-  --color-navy: #051f29;
-  --color-navy-soft: #0c4254;
-  --color-ink: #17323c;
-  --color-muted: #536872;
-  --color-teal: #186e80;
-  --color-teal-dark: #10566a;
-  --color-teal-wash: #e8f4f5;
-  --color-lagoon: #45cfb6;
-  --color-lagoon-soft: #7ee3d0;
-  --color-tide: #008a7e;
-  --color-paper: #fbf9f5;
-  --color-sand: #f3efe7;
-  --color-line: #e2e6e4;
-  --color-edge: #b3c2c6;
-  --color-marigold: #e8ac35;
+  /* The blue and gold of a kanga. Brand is for links and focus, accent for the main action on dark. */
+  --color-navy: #0a1c40;
+  --color-navy-soft: #1a3a7a;
+  --color-ink: #1b2942;
+  --color-muted: #566178;
+  --color-brand: #2558c9;
+  --color-brand-dark: #1c459f;
+  --color-brand-wash: #eaf0fc;
+  --color-accent: #f5b82e;
+  --color-accent-soft: #ffd470;
+  --color-chart: #2f6ae0;
+  --color-paper: #f8f9fc;
+  --color-sand: #eef1f7;
+  --color-line: #e0e5ef;
+  --color-edge: #b0bccf;
   --color-marigold-wash: #fdf3d8;
   --color-marigold-ink: #6f4a00;
   --color-brick: #c2410c;
@@ -31,9 +31,9 @@
   --radius-lg: 1.125rem;
   --radius-xl: 1.75rem;
 
-  --shadow-soft: 0 1px 2px #0831400a, 0 6px 20px -8px #0831401f;
-  --shadow-lift: 0 2px 4px #0831400d, 0 18px 40px -14px #0831403d;
-  --shadow-float: 0 24px 60px -18px #051f2973;
+  --shadow-soft: 0 1px 2px #0a1c400a, 0 6px 20px -8px #0a1c401f;
+  --shadow-lift: 0 2px 4px #0a1c400d, 0 18px 40px -14px #0a1c403d;
+  --shadow-float: 0 24px 60px -18px #0a1c4073;
 
   --breakpoint-xs: 26rem;
 }
@@ -70,22 +70,26 @@
     cursor: pointer;
   }
   :focus-visible {
-    outline: 2px solid var(--color-teal);
+    outline: 2px solid var(--color-brand);
     outline-offset: 2px;
   }
   .on-navy :focus-visible,
   .on-navy:focus-visible {
-    outline-color: var(--color-lagoon-soft);
+    outline-color: var(--color-accent-soft);
   }
   ::selection {
-    background: var(--color-lagoon);
+    background: var(--color-accent);
     color: var(--color-navy);
   }
 }
 
 @layer components {
   .field {
-    @apply w-full rounded-md border border-edge bg-white px-3.5 py-2.5 text-[15px] text-ink transition-[border-color,box-shadow] duration-150 placeholder:text-[#5f747d] hover:border-[#8aa0a7] focus:border-teal focus:ring-4 focus:ring-teal/15 focus:outline-none disabled:bg-sand disabled:text-muted;
+    @apply w-full rounded-md border border-edge bg-white px-3.5 py-2.5 text-[15px] text-ink transition-[border-color,box-shadow] duration-150 placeholder:text-[#5f6b82] hover:border-[#8797b3] focus:border-brand focus:ring-4 focus:ring-brand/15 focus:outline-none disabled:bg-sand disabled:text-muted;
+  }
+  /* Edge draws its own eye inside password fields. Ours is already there. */
+  .field::-ms-reveal {
+    display: none;
   }
   .panel {
     @apply rounded-lg border border-line bg-white shadow-soft;
@@ -104,8 +108,8 @@
   /* Deep water, lit from the upper right. */
   .ocean {
     background:
-      radial-gradient(60rem 30rem at 88% -12%, #45cfb630, transparent 62%),
-      radial-gradient(40rem 26rem at -4% 112%, #25899b55, transparent 62%),
+      radial-gradient(60rem 30rem at 88% -12%, #5b93ff3d, transparent 62%),
+      radial-gradient(40rem 26rem at -4% 112%, #2f62d455, transparent 62%),
       var(--color-navy);
   }
   /* A card in a thin tray, for the few examples that carry the landing page. */

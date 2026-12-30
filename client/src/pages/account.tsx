@@ -1,7 +1,7 @@
 import { CheckCheck, Copy, MessageSquareText } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { useNotifications, useOpenNotice } from '@/components/NotificationBell';
-import { Button, EmptyState, FormError, Input, Loaded, PageHeader, Panel, Rows, Section, Select, TagInput } from '@/components/ui';
+import { Button, EmptyState, FormError, Input, PasswordInput, Loaded, PageHeader, Panel, Rows, Section, Select, TagInput } from '@/components/ui';
 import { useAuth, useUser } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import { useAction } from '@/hooks/useApi';
@@ -60,8 +60,8 @@ function PasswordForm() {
   const change = useAction({ silent: true, done: t('profile.passwordChanged'), onSuccess: () => setRound((r) => r + 1) });
   return (
     <form key={round} className="panel grid gap-5 p-5 sm:grid-cols-2 sm:p-6" onSubmit={(e: FormEvent<HTMLFormElement>) => { e.preventDefault(); change.mutate({ path: '/auth/change-password', body: Object.fromEntries(new FormData(e.currentTarget)) }); }}>
-      <Input name="currentPassword" type="password" label={t('profile.currentPassword')} autoComplete="current-password" />
-      <Input name="newPassword" type="password" label={t('profile.newPassword')} hint={t('auth.passwordHint')} minLength={8} autoComplete="new-password" />
+      <PasswordInput name="currentPassword" label={t('profile.currentPassword')} autoComplete="current-password" />
+      <PasswordInput name="newPassword" label={t('profile.newPassword')} hint={t('auth.passwordHint')} minLength={8} autoComplete="new-password" />
       <div className="space-y-4 sm:col-span-2"><FormError error={change.error} /><div className="flex flex-wrap items-center gap-4"><Button type="submit" variant="outline" busy={change.isPending}>{t('profile.changePassword')}</Button><span className="text-sm text-muted">{t('profile.passwordNote')}</span></div></div>
     </form>
   );
@@ -80,8 +80,8 @@ export function NotificationsPage() {
           <Rows>
             {notifications.map((n) => (
               <li key={n.id}>
-                <button type="button" onClick={() => open(n)} className="flex w-full gap-3.5 px-5 py-4 text-left hover:bg-teal-wash/50 focus-visible:-outline-offset-2">
-                  <span className={`mt-2 size-2.5 shrink-0 rounded-full ${n.readAt ? 'bg-line' : 'bg-teal'}`} aria-hidden />
+                <button type="button" onClick={() => open(n)} className="flex w-full gap-3.5 px-5 py-4 text-left hover:bg-brand-wash/50 focus-visible:-outline-offset-2">
+                  <span className={`mt-2 size-2.5 shrink-0 rounded-full ${n.readAt ? 'bg-line' : 'bg-brand'}`} aria-hidden />
                   <span className="min-w-0"><span className={`block ${n.readAt ? '' : 'font-semibold text-navy'}`}>{pick(n.titleEn, n.titleSw)}</span><span className="block text-[15px] text-muted">{pick(n.bodyEn, n.bodySw)}</span>
                     <span className="mt-1 flex flex-wrap items-center gap-x-4 text-[13px] text-muted">{time(n.createdAt)}{n.smsStatus !== 'NOT_REQUESTED' && <span className="inline-flex items-center gap-1.5"><MessageSquareText className="size-3.5" aria-hidden />{t(n.smsStatus === 'SIMULATED' ? 'notifications.smsSimulated' : n.smsStatus === 'SENT' ? 'notifications.smsSent' : 'notifications.smsFailed')}</span>}</span>
                   </span>

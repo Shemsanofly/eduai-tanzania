@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion';
-import { LoaderCircle, Lock, RotateCw, TrendingDown, TrendingUp, TriangleAlert, type LucideIcon } from 'lucide-react';
+import { Eye, EyeOff, LoaderCircle, Lock, RotateCw, TrendingDown, TrendingUp, TriangleAlert, type LucideIcon } from 'lucide-react';
 import { useId, useState, type ButtonHTMLAttributes, type ComponentProps, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
 import { Link } from 'react-router-dom';
 import type { UseQueryResult } from '@tanstack/react-query';
@@ -13,9 +13,9 @@ import type { Risk } from '@/services/types';
 // ───────────── Buttons ─────────────
 const variants = {
   primary: 'bg-navy-soft text-white hover:bg-navy',
-  accent: 'bg-lagoon text-navy hover:bg-lagoon-soft',
-  outline: 'border border-edge bg-white text-navy hover:border-navy-soft hover:bg-teal-wash/60',
-  quiet: 'text-teal-dark hover:bg-teal-wash',
+  accent: 'bg-accent text-navy hover:bg-accent-soft',
+  outline: 'border border-edge bg-white text-navy hover:border-navy-soft hover:bg-brand-wash/60',
+  quiet: 'text-brand-dark hover:bg-brand-wash',
   danger: 'bg-brick text-white hover:bg-brick-ink',
   dangerQuiet: 'text-brick hover:bg-brick-wash',
 };
@@ -73,6 +73,24 @@ export function Input({ label, hint, optional, wrapper, className = '', ...rest 
     </Field>
   );
 }
+/** Hidden at first, because others may be looking. The eye shows it, so a long password can be checked on a small keyboard. */
+export function PasswordInput({ label, hint, wrapper, ...rest }: Omit<Labelled, 'optional'> & Omit<InputHTMLAttributes<HTMLInputElement>, 'type'>) {
+  const id = useId();
+  const { t } = useI18n();
+  const [shown, setShown] = useState(false);
+  const Icon = shown ? EyeOff : Eye;
+  return (
+    <Field {...{ id, label, hint, wrapper }}>
+      <div className="relative">
+        <input id={id} type={shown ? 'text' : 'password'} aria-describedby={hint ? `${id}-hint` : undefined} required autoCapitalize="none" autoCorrect="off" spellCheck={false} className="field pr-12" {...rest} />
+        <button type="button" aria-controls={id} aria-label={t(shown ? 'auth.hidePassword' : 'auth.showPassword')} title={t(shown ? 'auth.hidePassword' : 'auth.showPassword')} onClick={() => setShown(!shown)}
+          className="absolute inset-y-0 right-0 grid w-12 place-items-center rounded-r-md text-muted transition-colors hover:text-brand-dark">
+          <Icon className="size-5" aria-hidden />
+        </button>
+      </div>
+    </Field>
+  );
+}
 export function TextArea({ label, hint, optional, wrapper, className = '', ...rest }: Labelled & TextareaHTMLAttributes<HTMLTextAreaElement>) {
   const id = useId();
   return (
@@ -101,14 +119,14 @@ export function TagInput({ label, hint, optional, wrapper, value, onChange }: La
   };
   return (
     <Field {...{ id, label, hint, optional, wrapper }}>
-      <div className="field flex flex-wrap gap-1.5 !py-1.5 focus-within:border-teal focus-within:ring-4 focus-within:ring-teal/15">
+      <div className="field flex flex-wrap gap-1.5 !py-1.5 focus-within:border-brand focus-within:ring-4 focus-within:ring-brand/15">
         {value.map((tag) => (
-          <span key={tag} className="inline-flex items-center gap-1 rounded bg-teal-wash py-1 pr-1 pl-2.5 text-sm text-teal-dark">
+          <span key={tag} className="inline-flex items-center gap-1 rounded bg-brand-wash py-1 pr-1 pl-2.5 text-sm text-brand-dark">
             {tag}
-            <button type="button" className="rounded px-1 hover:bg-teal/15" aria-label={t('common.remove', { name: tag })} onClick={() => onChange(value.filter((v) => v !== tag))}>×</button>
+            <button type="button" className="rounded px-1 hover:bg-brand/15" aria-label={t('common.remove', { name: tag })} onClick={() => onChange(value.filter((v) => v !== tag))}>×</button>
           </span>
         ))}
-        <input id={id} value={draft} placeholder={value.length ? '' : t('common.addTag')} className="min-w-28 flex-1 bg-transparent py-1 outline-none placeholder:text-[#5f747d]"
+        <input id={id} value={draft} placeholder={value.length ? '' : t('common.addTag')} className="min-w-28 flex-1 bg-transparent py-1 outline-none placeholder:text-[#5f6b82]"
           onChange={(e) => setDraft(e.target.value)} onBlur={add}
           onKeyDown={(e) => {
             if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); add(); }
@@ -201,7 +219,7 @@ export function StatStrip({ items }: { items: { label: string; value: number | n
           </>
         );
         const box = '-mt-px -ml-px flex flex-1 flex-col justify-between border-t border-l border-line px-5 py-4.5';
-        return to ? <Link key={label} to={to} className={`${box} transition-colors hover:bg-teal-wash/60 focus-visible:-outline-offset-2`}>{body}</Link> : <div key={label} className={box}>{body}</div>;
+        return to ? <Link key={label} to={to} className={`${box} transition-colors hover:bg-brand-wash/60 focus-visible:-outline-offset-2`}>{body}</Link> : <div key={label} className={box}>{body}</div>;
       })}
     </dl>
   );
@@ -213,14 +231,14 @@ function AnimatedNumber({ value }: { value: number | null }) {
 }
 
 // ───────────── Small signals ─────────────
-const tones = { teal: 'bg-teal-wash text-teal-dark', amber: 'bg-marigold-wash text-marigold-ink', brick: 'bg-brick-wash text-brick-ink', plain: 'bg-sand text-ink' };
+const tones = { blue: 'bg-brand-wash text-brand-dark', amber: 'bg-marigold-wash text-marigold-ink', brick: 'bg-brick-wash text-brick-ink', plain: 'bg-sand text-ink' };
 export type Tone = keyof typeof tones;
 export function Badge({ tone = 'plain', icon: Icon, children }: { tone?: Tone; icon?: LucideIcon; children: ReactNode }) {
   return <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[13px] font-semibold whitespace-nowrap ${tones[tone]}`}>{Icon && <Icon className="size-3.5" aria-hidden />}{children}</span>;
 }
 export function RiskBadge({ level }: { level: Risk }) {
   const { t } = useI18n();
-  return <Badge tone={level === 'HIGH' ? 'brick' : level === 'MEDIUM' ? 'amber' : level === 'LOW' ? 'teal' : 'plain'} icon={level === 'HIGH' ? TriangleAlert : undefined}>{t(`risk.${level}`)}</Badge>;
+  return <Badge tone={level === 'HIGH' ? 'brick' : level === 'MEDIUM' ? 'amber' : level === 'LOW' ? 'blue' : 'plain'} icon={level === 'HIGH' ? TriangleAlert : undefined}>{t(`risk.${level}`)}</Badge>;
 }
 export function Trend({ value }: { value: number | null }) {
   const { t } = useI18n();
@@ -228,12 +246,12 @@ export function Trend({ value }: { value: number | null }) {
   const points = Math.abs(Math.round(value));
   if (points < 3) return <span className="text-sm text-muted">{t('trend.flat')}</span>;
   const Icon = value > 0 ? TrendingUp : TrendingDown;
-  return <span className={`inline-flex items-center gap-1 text-sm font-medium whitespace-nowrap ${value > 0 ? 'text-teal-dark' : 'text-brick'}`}><Icon className="size-4" aria-hidden />{t(value > 0 ? 'trend.up' : 'trend.down', { points })}</span>;
+  return <span className={`inline-flex items-center gap-1 text-sm font-medium whitespace-nowrap ${value > 0 ? 'text-brand-dark' : 'text-brick'}`}><Icon className="size-4" aria-hidden />{t(value > 0 ? 'trend.up' : 'trend.down', { points })}</span>;
 }
 export function Progress({ value, label }: { value: number; label: string }) {
   return (
     <div role="progressbar" aria-valuenow={Math.round(value)} aria-valuemin={0} aria-valuemax={100} aria-label={label} className="h-2 overflow-hidden rounded-full bg-sand">
-      <motion.div className="h-full origin-left rounded-full bg-tide" style={{ width: `${value}%` }} initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ duration: 0.6, ease: 'easeOut' }} />
+      <motion.div className="h-full origin-left rounded-full bg-chart" style={{ width: `${value}%` }} initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ duration: 0.6, ease: 'easeOut' }} />
     </div>
   );
 }
@@ -243,7 +261,7 @@ export function EmptyState({ title, body, action, saying }: { title: string; bod
   return (
     <div className="panel flex flex-col items-center px-6 py-10 text-center">
       <KangaMotif className="mb-4 w-24" />
-      {saying && <p className="display mb-3 text-lg text-teal-dark italic" lang="sw">{saying}</p>}
+      {saying && <p className="display mb-3 text-lg text-brand-dark italic" lang="sw">{saying}</p>}
       <h3 className="text-lg">{title}</h3>
       {body && <p className="mt-1.5 max-w-md text-[15px] text-muted">{body}</p>}
       {action && <div className="mt-5">{action}</div>}
@@ -275,7 +293,7 @@ export function PremiumNotice() {
   const { t } = useI18n();
   const { role } = useUser();
   return (
-    <div className="flex flex-col gap-4 rounded-lg border border-marigold/60 bg-marigold-wash p-5 sm:flex-row sm:items-center">
+    <div className="flex flex-col gap-4 rounded-lg border border-accent/60 bg-marigold-wash p-5 sm:flex-row sm:items-center">
       <Lock className="size-6 shrink-0 text-marigold-ink" aria-hidden />
       <div className="flex-1">
         <h3 className="text-lg">{t('premium.title')}</h3>

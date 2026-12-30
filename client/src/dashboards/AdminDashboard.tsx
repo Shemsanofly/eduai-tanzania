@@ -21,7 +21,7 @@ export default function AdminDashboard() {
           return (
             <>
               {pendingUsers > 0 && (
-                <div className="mb-6 flex flex-wrap items-center gap-4 rounded-lg bg-teal-wash px-5 py-4 text-teal-dark">
+                <div className="mb-6 flex flex-wrap items-center gap-4 rounded-lg bg-brand-wash px-5 py-4 text-brand-dark">
                   <UserCheck className="size-6" aria-hidden /><p className="flex-1 font-semibold">{n('admin.pending', pendingUsers)}</p><ButtonLink small to="/app/users?status=PENDING">{t('admin.review')}</ButtonLink>
                 </div>
               )}

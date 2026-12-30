@@ -29,7 +29,7 @@ test('Process 4: a school pays, fails twice, and gets AI services only after a v
   await page.getByLabel('Your position').fill('Headteacher');
   await page.getByLabel('Mobile number').fill('0754 123 456');
   await page.getByLabel('Email').fill(email('admin'));
-  await page.getByLabel('Password').fill(password);
+  await page.getByLabel('Password', { exact: true }).fill(password);
   await page.locator('form button[type=submit]').click();
   await expect(page.getByRole('heading', { name: 'Hello, Rehema' })).toBeVisible();
   await expect(page.getByText('AI services are off for your school')).toBeVisible();
@@ -71,7 +71,7 @@ test('Process 2: a teacher registers, is approved, uploads material and publishe
   await page.getByLabel('Join code').fill(codes.join);
   await page.getByLabel('Full name').fill('Neema Kessy');
   await page.getByLabel('Email').fill(email('teacher'));
-  await page.getByLabel('Password').fill(password);
+  await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByLabel('Subjects').fill('Mathematics');
   await page.getByLabel('Subjects').press('Enter');
   await page.locator('form button[type=submit]').click();
@@ -141,7 +141,7 @@ test('Process 1: a student takes the quiz, and sees the study plan only after th
   await page.getByLabel('Registration number').fill(regNo);
   await page.getByLabel('Form').selectOption('2');
   await page.getByLabel('Email').fill(email('student'));
-  await page.getByLabel('Password').fill(password);
+  await page.getByLabel('Password', { exact: true }).fill(password);
   await page.locator('form button[type=submit]').click();
   await expect(page.getByRole('heading', { name: 'Hello, Tumaini' })).toBeVisible();
 
@@ -186,7 +186,7 @@ test('Process 3: a parent links the student, receives the reviewed alert and wri
   await page.getByLabel('Full name').fill('Joseph Mbwambo');
   await page.getByLabel('Mobile number').fill('0712 555 010');
   await page.getByLabel('Email').fill(email('parent'));
-  await page.getByLabel('Password').fill(password);
+  await page.getByLabel('Password', { exact: true }).fill(password);
   await page.locator('form button[type=submit]').click();
   await expect(page.getByText('Connect your first child')).toBeVisible();
 
@@ -288,7 +288,7 @@ test('School office: the administrator corrects a name and gives a parent a new 
   const parent = await person(browser);
   await parent.goto('/login');
   await parent.getByLabel('Email').fill(email('parent'));
-  await parent.getByLabel('Password').fill(temporary);
+  await parent.getByLabel('Password', { exact: true }).fill(temporary);
   await parent.locator('form button[type=submit]').click();
   await expect(parent.getByRole('heading', { name: 'Tumaini J. Mbwambo' })).toBeVisible();
   await parent.context().close();
@@ -317,7 +317,7 @@ async function failQuiz(page: Page, title: string) {
 async function signIn(page: Page, who: string) {
   await page.goto('/login');
   await page.getByLabel('Email').fill(email(who));
-  await page.getByLabel('Password').fill(password);
+  await page.getByLabel('Password', { exact: true }).fill(password);
   await page.locator('form button[type=submit]').click();
   await expect(page).toHaveURL(/\/app$/);
 }

@@ -18,7 +18,7 @@ interface Person {
   student: { regNo: string; form: number; linkCode: string } | null; teacher: { subjects: string[] } | null; schoolAdmin: { position: string } | null;
 }
 type Change = { person: Person; kind: 'suspend' | 'role' | 'password' };
-const statusTone = { PENDING: 'amber', ACTIVE: 'teal', SUSPENDED: 'brick' } as const;
+const statusTone = { PENDING: 'amber', ACTIVE: 'blue', SUSPENDED: 'brick' } as const;
 
 export function UsersPage() {
   const { t, date } = useI18n();
@@ -337,7 +337,7 @@ export function PlatformSchoolsPage() {
             {schools.map((s) => (
               <tr key={s.id}>
                 <td><span className="font-semibold text-navy">{s.name}</span><br /><span className="text-sm text-muted">{s.region}, {s.code}</span></td><td className="tabular-nums">{s.students}</td><td className="tabular-nums">{s.teachers}</td><td className="tabular-nums">{s.courses}</td>
-                <td>{s.premium && s.premiumUntil ? <Badge tone="teal">{t('platform.premium', { date: date(s.premiumUntil) })}</Badge> : <Badge>{t('platform.basic')}</Badge>}</td>
+                <td>{s.premium && s.premiumUntil ? <Badge tone="blue">{t('platform.premium', { date: date(s.premiumUntil) })}</Badge> : <Badge>{t('platform.basic')}</Badge>}</td>
                 <td><Badge tone={statusTone[s.status]}>{t(`users.status.${s.status}`)}</Badge></td>
                 <td>{s.id !== me.school?.id && (s.status === 'ACTIVE' ? <Button small variant="dangerQuiet" onClick={() => setSuspending(s)}>{t('users.suspend')}</Button> : <Button small variant="outline" onClick={() => set(s, 'ACTIVE')}>{t('users.reactivate')}</Button>)}</td>
               </tr>

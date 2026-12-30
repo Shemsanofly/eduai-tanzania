@@ -84,11 +84,14 @@ premium is activated only if the result is paid **and** the amount equals the ex
 
 ## Interface
 
-The visual style follows https://mma.tanzaniaventureslab.co.tz, adapted to a school: deep sea-teal bands, mint for the main
-action, a floating header, soft white panels on warm paper. All colours, radii and shadows are tokens in `client/src/index.css`.
+The visual style follows https://mma.tanzaniaventureslab.co.tz, adapted to a school: deep blue bands, gold for the main
+action, a floating header, soft white panels on light paper. Blue and gold are the colours of the kanga strip. All colours, radii and shadows are tokens in `client/src/index.css`, named by their role.
 
-Palette: abyss `#051F29` (bands, sidebar), sea teal `#186E80` (links), lagoon mint `#45CFB6` (main action on dark), tide `#008A7E`
-(charts and progress), paper `#FBF9F5`, brick `#C2410C` for risk. Marigold `#E8AC35` appears in the kanga pattern and in notices about demonstration mode.
+Palette: navy `#0A1C40` (bands, sidebar), brand blue `#2558C9` (links, focus), accent gold `#F5B82E` (main action on dark), chart blue `#2F6AE0`
+(charts and progress), paper `#F8F9FC`, brick `#C2410C` for risk. Pale gold `#FDF3D8` is only for notices, such as demonstration mode or waiting for approval.
+
+Password fields start hidden and have an eye button that shows or hides the password (`PasswordInput`).
+
 Type: Fraunces for page titles and proverbs, Manrope for everything a person reads or works with.
 
 What belongs to EduAI alone is the **kanga**: the East African cloth with a repeated border (*pindo*) and a printed saying

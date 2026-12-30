@@ -46,13 +46,13 @@ export default function ParentDashboard() {
                     <h3 className="mb-2 text-base">{t('student.recent')}</h3>
                     {s.recentResults.length ? <ul className="space-y-2">{s.recentResults.slice(0, 4).map((r) => <li key={r.assignmentId} className="flex items-baseline justify-between gap-4"><span className="min-w-0 truncate">{r.title} <span className="text-sm text-muted">{date(r.at, false)}</span></span><span className="font-semibold tabular-nums">{percent(r.score)}</span></li>)}</ul> : <p className="text-muted">{t('report.noResults')}</p>}
                   </div>
-                  {s.latestFeedback && <blockquote className="border-l-3 border-lagoon pl-4 md:col-span-2"><p>{s.latestFeedback.body}</p><footer className="mt-1 text-sm text-muted">{s.latestFeedback.teacher}, {s.latestFeedback.course}</footer></blockquote>}
+                  {s.latestFeedback && <blockquote className="border-l-3 border-accent pl-4 md:col-span-2"><p>{s.latestFeedback.body}</p><footer className="mt-1 text-sm text-muted">{s.latestFeedback.teacher}, {s.latestFeedback.course}</footer></blockquote>}
                 </div>
               </article>
             ))}
             {!!news.data?.notifications.length && (
-              <Section title={t('parent.latestNews')} action={<Link to="/app/notifications" className="font-semibold text-teal-dark hover:underline">{t('notifications.all')}</Link>}>
-                <Rows>{news.data.notifications.slice(0, 4).map((n) => <li key={n.id}><button type="button" onClick={() => open(n)} className="w-full px-5 py-3.5 text-left hover:bg-teal-wash/50"><span className={`block ${n.readAt ? '' : 'font-semibold text-navy'}`}>{pick(n.titleEn, n.titleSw)}</span><span className="text-sm text-muted">{pick(n.bodyEn, n.bodySw)} {time(n.createdAt)}</span></button></li>)}</Rows>
+              <Section title={t('parent.latestNews')} action={<Link to="/app/notifications" className="font-semibold text-brand-dark hover:underline">{t('notifications.all')}</Link>}>
+                <Rows>{news.data.notifications.slice(0, 4).map((n) => <li key={n.id}><button type="button" onClick={() => open(n)} className="w-full px-5 py-3.5 text-left hover:bg-brand-wash/50"><span className={`block ${n.readAt ? '' : 'font-semibold text-navy'}`}>{pick(n.titleEn, n.titleSw)}</span><span className="text-sm text-muted">{pick(n.bodyEn, n.bodySw)} {time(n.createdAt)}</span></button></li>)}</Rows>
               </Section>
             )}
           </div>

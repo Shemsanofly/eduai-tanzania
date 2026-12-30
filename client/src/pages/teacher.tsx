@@ -48,7 +48,7 @@ export function StudioPage() {
                 <Select name="language" label={t('common.language')} defaultValue={language}><option value="EN">{t('language.EN')}</option><option value="SW">{t('language.SW')}</option></Select>
                 <div>
                   <Input name="topic" label={t('common.topic')} value={topic} minLength={2} maxLength={80} autoComplete="off" onChange={(e) => setTopic(e.target.value)} />
-                  {!!course?.topics.length && <div className="mt-2.5 flex flex-wrap gap-1.5">{course.topics.map((name) => <button key={name} type="button" onClick={() => setTopic(name)} className="rounded bg-sand px-2.5 py-1 text-sm hover:bg-teal-wash">{name}</button>)}</div>}
+                  {!!course?.topics.length && <div className="mt-2.5 flex flex-wrap gap-1.5">{course.topics.map((name) => <button key={name} type="button" onClick={() => setTopic(name)} className="rounded bg-sand px-2.5 py-1 text-sm hover:bg-brand-wash">{name}</button>)}</div>}
                 </div>
                 {kind === 'quiz' ? <Input key="count" name="count" type="number" min={1} max={15} defaultValue={5} label={t('studio.count')} />
                   : <Select key="minutes" name="minutes" label={t('studio.length')} defaultValue="40">{[40, 60, 80].map((m) => <option key={m} value={m}>{m} {t('common.minutes').toLowerCase()}</option>)}</Select>}
@@ -91,12 +91,12 @@ function PlanView({ plan }: { plan: LessonPlan }) {
           <Button variant="dangerQuiet" icon={Trash2} onClick={() => setDeleting(true)}>{t('common.delete')}</Button>
         </span>
       }>
-        {plan.course.title}, {t('common.form', { form: plan.course.form })}, {t(`language.${plan.language}`)} <span className="ml-2 inline-block"><Badge tone={plan.approved ? 'teal' : 'amber'}>{t(plan.approved ? 'plan.approved' : 'plan.needsApproval')}</Badge></span>
+        {plan.course.title}, {t('common.form', { form: plan.course.form })}, {t(`language.${plan.language}`)} <span className="ml-2 inline-block"><Badge tone={plan.approved ? 'blue' : 'amber'}>{t(plan.approved ? 'plan.approved' : 'plan.needsApproval')}</Badge></span>
       </PageHeader>
       {!plan.approved && <p className="mb-6 flex items-start gap-3 rounded-lg bg-marigold-wash px-4 py-3 text-[15px] text-marigold-ink"><FlaskConical className="mt-0.5 size-5 shrink-0" aria-hidden />{t(plan.aiProvider === 'DEMO' ? 'workForm.aiNoteDemo' : 'workForm.aiNote')}</p>}
       <Panel className="space-y-7 sm:!p-8">
         <div className="grid gap-7 sm:grid-cols-2">
-          {([['plan.objectives', objectives], ['plan.resources', resources]] as [TextKey, string[]][]).map(([key, items]) => <div key={key}><h2 className="mb-2 text-lg">{t(key)}</h2><ul className="list-disc space-y-1.5 pl-5 marker:text-teal">{items.map((item) => <li key={item}>{item}</li>)}</ul></div>)}
+          {([['plan.objectives', objectives], ['plan.resources', resources]] as [TextKey, string[]][]).map(([key, items]) => <div key={key}><h2 className="mb-2 text-lg">{t(key)}</h2><ul className="list-disc space-y-1.5 pl-5 marker:text-brand">{items.map((item) => <li key={item}>{item}</li>)}</ul></div>)}
         </div>
         <div>
           <h2 className="mb-3 text-lg">{t('plan.stages')}</h2>
@@ -209,10 +209,10 @@ function PlanReview({ item }: { item: ReviewItem }) {
           <p>{t('reviews.changed')}</p><Button small variant="outline" onClick={() => { setSeen(item); setContent(item.content); }}>{t('reviews.showNew')}</Button>
         </div>
       )}
-      <Heading name={item.student.user.fullName} detail={`${item.course.title}, ${date(item.createdAt)}`} badge={pending ? <Badge tone="amber">{t('reviews.onePending')}</Badge> : <Badge tone={item.status === 'REJECTED' ? 'brick' : 'teal'}>{t(`reviews.status.${item.status}` as TextKey)}</Badge>} />
+      <Heading name={item.student.user.fullName} detail={`${item.course.title}, ${date(item.createdAt)}`} badge={pending ? <Badge tone="amber">{t('reviews.onePending')}</Badge> : <Badge tone={item.status === 'REJECTED' ? 'brick' : 'blue'}>{t(`reviews.status.${item.status}` as TextKey)}</Badge>} />
       <EvidenceView evidence={(pending ? seen : item).evidence} />
       {pending ? <TextArea label={t('reviews.planText')} value={content} maxLength={2000} onChange={(e) => setContent(e.target.value)} /> : <p className="whitespace-pre-line">{item.content}</p>}
-      <div><h3 className="mb-2 text-base">{t('reviews.steps')}</h3><ol className="list-decimal space-y-1 pl-5 text-[15px] marker:text-teal-dark">{(pending ? seen : item).activities.map((a) => <li key={a.id}>{t(`activity.${a.kind}`, { topic: a.topic })}</li>)}</ol></div>
+      <div><h3 className="mb-2 text-base">{t('reviews.steps')}</h3><ol className="list-decimal space-y-1 pl-5 text-[15px] marker:text-brand-dark">{(pending ? seen : item).activities.map((a) => <li key={a.id}>{t(`activity.${a.kind}`, { topic: a.topic })}</li>)}</ol></div>
       {item.reason && <p className="rounded-md bg-brick-wash px-4 py-3 text-[15px]"><strong>{t('reviews.reason')}:</strong> {item.reason}</p>}
       {pending && (
         <div className="flex flex-wrap gap-2.5">
@@ -233,7 +233,7 @@ function AlertReview({ item }: { item: AlertItem }) {
   const pending = item.status === 'PENDING';
   return (
     <article className="panel space-y-5 p-5 sm:p-6">
-      <Heading name={item.student.user.fullName} detail={`${item.course.title}, ${date(item.createdAt)}`} badge={<span className="flex gap-2"><Badge tone={item.type === 'AT_RISK' ? 'brick' : 'amber'}>{t(`reviews.alert.${item.type}`)}</Badge>{!pending && <Badge tone={item.status === 'SENT' ? 'teal' : 'brick'}>{t(item.status === 'REJECTED' ? 'reviews.alertRejected' : (`reviews.status.${item.status}` as TextKey))}</Badge>}</span>} />
+      <Heading name={item.student.user.fullName} detail={`${item.course.title}, ${date(item.createdAt)}`} badge={<span className="flex gap-2"><Badge tone={item.type === 'AT_RISK' ? 'brick' : 'amber'}>{t(`reviews.alert.${item.type}`)}</Badge>{!pending && <Badge tone={item.status === 'SENT' ? 'blue' : 'brick'}>{t(item.status === 'REJECTED' ? 'reviews.alertRejected' : (`reviews.status.${item.status}` as TextKey))}</Badge>}</span>} />
       <EvidenceView evidence={item.evidence} />
       {pending ? <div className="grid gap-4 md:grid-cols-2"><TextArea label={t('reviews.alertEn')} lang="en" value={message} maxLength={1000} onChange={(e) => setMessage(e.target.value)} /><TextArea label={t('reviews.alertSw')} lang="sw" value={messageSw} maxLength={1000} onChange={(e) => setMessageSw(e.target.value)} /></div> : <><p>{item.message}</p><p lang="sw" className="text-muted">{item.messageSw}</p></>}
       {item.reviews[0]?.reason && <p className="rounded-md bg-brick-wash px-4 py-3 text-[15px]"><strong>{t('reviews.reason')}:</strong> {item.reviews[0].reason}</p>}
