@@ -84,9 +84,17 @@ premium is activated only if the result is paid **and** the amount equals the ex
 
 ## Interface
 
-Palette: midnight navy `#0F2340`, teal `#0B7A75`, warm paper `#FAF7F1`, marigold `#E3A72F` used sparingly, brick `#B4412E` for risk.
-Type: Anek Latin (headings, slightly condensed) and Hanken Grotesk (text).
+The visual style follows https://mma.tanzaniaventureslab.co.tz, adapted to a school: deep blue bands, gold for the main
+action, a floating header, soft white panels on light paper. Blue and gold are the colours of the kanga strip. All colours, radii and shadows are tokens in `client/src/index.css`, named by their role.
 
-The one signature element is the **kanga**: the East African cloth with a repeated border (*pindo*) and a printed saying
-(*jina*). The platform uses a geometric pindo strip on the landing hero, the sidebar edge and empty states, each with a real
-Kiswahili proverb about learning. Everything around it stays quiet.
+Palette: navy `#0A1C40` (bands, sidebar), brand blue `#2558C9` (links, focus), accent gold `#F5B82E` (main action on dark), chart blue `#2F6AE0`
+(charts and progress), paper `#F8F9FC`, brick `#C2410C` for risk. Pale gold `#FDF3D8` is only for notices, such as demonstration mode or waiting for approval.
+
+Password fields start hidden and have an eye button that shows or hides the password (`PasswordInput`).
+
+Type: Fraunces for page titles and proverbs, Manrope for everything a person reads or works with.
+
+What belongs to EduAI alone is the **kanga**: the East African cloth with a repeated border (*pindo*) and a printed saying
+(*jina*). The pindo strip closes the sidebar, the footer and the tutor card. The centre motif, drawn as thin lines, sits on the dark
+cards. Proverbs about learning appear with it, and the wave under the landing hero illustrates one of them: *Elimu ni bahari,
+haina mwisho* (education is an ocean, it has no end).

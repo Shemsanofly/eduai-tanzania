@@ -59,7 +59,7 @@ function Editor({ assignment }: { assignment: Assignment }) {
           {!locked && <Button variant="dangerQuiet" icon={Trash2} onClick={() => setDialog('delete')}>{t('common.delete')}</Button>}
         </>
       }>
-        <Link to={`/app/courses/${assignment.courseId}?tab=work`} className="text-teal-dark hover:underline">{assignment.course.title}</Link>
+        <Link to={`/app/courses/${assignment.courseId}?tab=work`} className="text-brand-dark hover:underline">{assignment.course.title}</Link>
         <span className="ml-3 inline-block"><Badge tone={state.tone}>{t(state.key)}</Badge></span>
         {assignment.dueDate && <span className="ml-3">{t('work.due', { date: time(assignment.dueDate) })}</span>}
       </PageHeader>
@@ -104,7 +104,7 @@ export function SubmissionList({ items }: { items: Submission[] }) {
     <Rows>
       {items.map((s) => (
         <li key={s.id}>
-          <Link to={`/app/attempts/${s.id}`} className="flex items-center gap-4 px-5 py-3 hover:bg-teal-wash/50">
+          <Link to={`/app/attempts/${s.id}`} className="flex items-center gap-4 px-5 py-3 hover:bg-brand-wash/50">
             <span className="flex-1"><span className="block font-medium text-navy">{s.student.fullName}</span><span className="text-sm text-muted">{time(s.submittedAt)}</span></span>
             {s.status === 'SUBMITTED' ? <Badge tone="amber">{t('teacher.toMark')}</Badge> : <span className="numeral text-lg font-semibold text-navy">{percent(s.score)}</span>}
           </Link>
@@ -151,7 +151,7 @@ function QuestionEditor({ question: q, number, onChange, onRemove }: { question:
           <div className="space-y-2">
             {q.options.map((option, i) => (
               <div key={i} className="flex items-center gap-2.5">
-                <input type="radio" name={`right-${q.key}`} checked={right === i} onChange={() => onChange({ answerKey: String(i) })} className="size-4.5 accent-teal" aria-label={`${t('workForm.answer')}: ${t('workForm.option', { number: i + 1 })}`} />
+                <input type="radio" name={`right-${q.key}`} checked={right === i} onChange={() => onChange({ answerKey: String(i) })} className="size-4.5 accent-brand" aria-label={`${t('workForm.answer')}: ${t('workForm.option', { number: i + 1 })}`} />
                 <input className="field" required value={option} aria-label={t('workForm.option', { number: i + 1 })} onChange={(e) => onChange({ options: q.options.map((o, j) => (j === i ? e.target.value : o)) })} />
                 {q.options.length > 2 && <button type="button" className="rounded p-2 text-muted hover:text-brick" aria-label={t('common.remove', { name: t('workForm.option', { number: i + 1 }) })} onClick={() => removeOption(i)}><Trash2 className="size-4" /></button>}
               </div>
@@ -186,7 +186,7 @@ function Marking({ attempt }: { attempt: Attempt }) {
     <form className="mx-auto max-w-3xl" onSubmit={(e) => { e.preventDefault(); save.mutate({ path: `/attempts/${attempt.id}/mark`, body: { note, marks: Object.entries(marks).map(([answerId, marksAwarded]) => ({ answerId, marksAwarded: Number(marksAwarded) })) } }); }}>
       <PageHeader title={t('marking.title', { title: attempt.assignment.title })} actions={attempt.status === 'GRADED' && <span className="numeral text-4xl font-semibold text-navy">{percent(attempt.score)}</span>}>
         <p>{t('marking.by', { name: attempt.student.user.fullName, date: time(attempt.submittedAt) })}</p>
-        <Link to={`/app/assignments/${attempt.assignment.id}`} className="text-teal-dark hover:underline">{t('workForm.submissions')}</Link>
+        <Link to={`/app/assignments/${attempt.assignment.id}`} className="text-brand-dark hover:underline">{t('workForm.submissions')}</Link>
       </PageHeader>
       <ol className="space-y-4">
         {attempt.answers.map((a) => (

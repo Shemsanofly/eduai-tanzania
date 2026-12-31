@@ -35,6 +35,17 @@ test('the language switches everywhere and is remembered with the account', asyn
 test('a wrong password is refused, and private pages ask for sign-in first', async ({ page }) => {
   await page.goto('/app/courses');
   await expect(page).toHaveURL(/\/login$/);
+  for (const path of ['/register?as=student', '/login']) {
+    await page.goto(path);
+    const field = page.getByLabel('Password', { exact: true });
+    await field.fill('Elimu2026!');
+    await expect(field).toHaveAttribute('type', 'password');
+    await page.getByRole('button', { name: 'Show password' }).click();
+    await expect(field).toHaveAttribute('type', 'text');
+    await page.getByRole('button', { name: 'Hide password' }).click();
+    await expect(field).toHaveAttribute('type', 'password');
+  }
+  await page.goto('/app/courses');
   await signIn(page, 'student', 'not-the-password');
   await expect(page.getByRole('alert')).toBeVisible();
   await signIn(page, 'student');

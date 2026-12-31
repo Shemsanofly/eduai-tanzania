@@ -14,14 +14,14 @@ export default function AdminDashboard() {
   const query = useApi<{ report: SchoolReport; usage: UsageDay[]; subscription: CurrentSubscription; pendingUsers: number }>('/admin/overview');
   return (
     <>
-      <PageHeader title={t('parent.welcome', { name: user.fullName.split(' ')[0]! })}>{t('admin.intro', { school: user.school?.name ?? '' })}</PageHeader>
+      <PageHeader hero title={t('parent.welcome', { name: user.fullName.split(' ')[0]! })}>{t('admin.intro', { school: user.school?.name ?? '' })}</PageHeader>
       <Loaded query={query}>
         {({ report: { totals, courses, forms }, usage, subscription, pendingUsers }) => {
           const sum = (key: 'tutorQuestions' | 'materialsOpened') => usage.reduce((total, day) => total + day[key], 0);
           return (
             <>
               {pendingUsers > 0 && (
-                <div className="mb-6 flex flex-wrap items-center gap-4 rounded-lg bg-teal-wash px-5 py-4 text-teal-dark">
+                <div className="mb-6 flex flex-wrap items-center gap-4 rounded-lg bg-brand-wash px-5 py-4 text-brand-dark">
                   <UserCheck className="size-6" aria-hidden /><p className="flex-1 font-semibold">{n('admin.pending', pendingUsers)}</p><ButtonLink small to="/app/users?status=PENDING">{t('admin.review')}</ButtonLink>
                 </div>
               )}

@@ -30,8 +30,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         <AnimatePresence>
           {toasts.map(({ id, tone, text }) => (
             <motion.div key={id} layout initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 8 }} transition={{ duration: 0.18 }}
-              className={`pointer-events-auto flex max-w-md items-start gap-3 rounded-lg px-4 py-3 text-[15px] shadow-lg ${tone === 'good' ? 'bg-navy text-white' : 'bg-brick text-white'}`}>
-              {tone === 'good' ? <CircleCheck className="mt-0.5 size-5 shrink-0 text-marigold" aria-hidden /> : <CircleAlert className="mt-0.5 size-5 shrink-0" aria-hidden />}
+              className={`pointer-events-auto flex max-w-md items-start gap-3 rounded-lg px-4 py-3 text-[15px] shadow-float ${tone === 'good' ? 'bg-navy text-white' : 'bg-brick text-white'}`}>
+              {tone === 'good' ? <CircleCheck className="mt-0.5 size-5 shrink-0 text-accent" aria-hidden /> : <CircleAlert className="mt-0.5 size-5 shrink-0" aria-hidden />}
               <span>{text}</span>
               <button type="button" onClick={() => dismiss(id)} className="-mr-1 rounded p-0.5 hover:bg-white/15" aria-label={i18n.t('common.close')}><X className="size-4" /></button>
             </motion.div>

@@ -20,7 +20,7 @@ export function TabBar({ tabs, label }: { tabs: { value: string; label: string; 
   return (
     <Tabs.List aria-label={label} className="mb-6 flex gap-1 overflow-x-auto border-b border-line">
       {tabs.map((tab) => (
-        <Tabs.Trigger key={tab.value} value={tab.value} className="-mb-px border-b-3 border-transparent px-3.5 py-2.5 font-semibold whitespace-nowrap text-muted transition-colors hover:text-navy focus-visible:-outline-offset-2 data-[state=active]:border-teal data-[state=active]:text-navy">
+        <Tabs.Trigger key={tab.value} value={tab.value} className="-mb-px border-b-3 border-transparent px-3.5 py-2.5 font-semibold whitespace-nowrap text-muted transition-colors hover:text-navy focus-visible:-outline-offset-2 data-[state=active]:border-brand data-[state=active]:text-navy">
           {tab.label}{!!tab.count && <span className="ml-1.5 rounded bg-sand px-1.5 py-0.5 text-[13px] tabular-nums">{tab.count}</span>}
         </Tabs.Trigger>
       ))}
@@ -143,10 +143,10 @@ function Materials({ course, teaches }: { course: CourseDetail; teaches: boolean
                     const Icon = materialIcons[m.type];
                     return (
                       <li key={m.id}>
-                        <Link to={`/app/materials/${m.id}`} className="flex items-center gap-4 px-5 py-3.5 hover:bg-teal-wash/50">
-                          <Icon className="size-5 shrink-0 text-teal" aria-hidden />
+                        <Link to={`/app/materials/${m.id}`} className="flex items-center gap-4 px-5 py-3.5 hover:bg-brand-wash/50">
+                          <Icon className="size-5 shrink-0 text-brand" aria-hidden />
                           <span className="min-w-0 flex-1"><span className="block font-semibold text-navy">{m.title}</span><span className="text-sm text-muted">{m.description || t(`course.type.${m.type}`)}</span></span>
-                          {m.completed && <Badge tone="teal" icon={CircleCheck}>{t('course.read')}</Badge>}
+                          {m.completed && <Badge tone="blue" icon={CircleCheck}>{t('course.read')}</Badge>}
                         </Link>
                       </li>
                     );
@@ -163,7 +163,7 @@ function Materials({ course, teaches }: { course: CourseDetail; teaches: boolean
 }
 
 export function workState(a: Pick<AssignmentSummary, 'published' | 'approvedAt' | 'source'>): { key: TextKey; tone: Tone } {
-  if (a.published) return { key: 'workForm.state.published', tone: 'teal' };
+  if (a.published) return { key: 'workForm.state.published', tone: 'blue' };
   if (a.source === 'AI' && !a.approvedAt) return { key: 'workForm.state.review', tone: 'amber' };
   return a.approvedAt ? { key: 'workForm.state.ready', tone: 'plain' } : { key: 'workForm.state.draft', tone: 'plain' };
 }
@@ -207,7 +207,7 @@ function Work({ course, teaches }: { course: CourseDetail; teaches: boolean }) {
                     </>
                   ) : (
                     <>
-                      {a.awaitingMarking ? <Badge tone="amber">{t('work.marking')}</Badge> : a.best != null ? <Badge tone="teal">{t('work.best', { score: percent(a.best) })}</Badge> : overdue && <Badge tone="brick">{t('work.missed')}</Badge>}
+                      {a.awaitingMarking ? <Badge tone="amber">{t('work.marking')}</Badge> : a.best != null ? <Badge tone="blue">{t('work.best', { score: percent(a.best) })}</Badge> : overdue && <Badge tone="brick">{t('work.missed')}</Badge>}
                       {a.lastAttemptId && <ButtonLink small variant="quiet" to={`/app/attempts/${a.lastAttemptId}`}>{t('work.viewResult')}</ButtonLink>}
                       {canTry && <ButtonLink small variant={a.attemptsUsed ? 'outline' : 'primary'} to={`/app/assignments/${a.id}`} aria-label={`${t(a.attemptsUsed ? 'work.again' : 'work.start')}: ${a.title}`}>{t(a.attemptsUsed ? 'work.again' : 'work.start')}</ButtonLink>}
                     </>
@@ -312,9 +312,9 @@ export function PlanList({ plans }: { plans: LessonPlan[] }): ReactNode {
     <Rows>
       {plans.map((plan) => (
         <li key={plan.id}>
-          <Link to={`/app/lesson-plans/${plan.id}`} className="flex flex-wrap items-center gap-3 px-5 py-3.5 hover:bg-teal-wash/50">
+          <Link to={`/app/lesson-plans/${plan.id}`} className="flex flex-wrap items-center gap-3 px-5 py-3.5 hover:bg-brand-wash/50">
             <span className="flex-1"><span className="block font-semibold text-navy">{plan.topic}</span><span className="text-sm text-muted">{plan.course.title}, {t(`language.${plan.language}`)}, {date(plan.createdAt)}</span></span>
-            <Badge tone={plan.approved ? 'teal' : 'amber'}>{t(plan.approved ? 'plan.approved' : 'plan.needsApproval')}</Badge>
+            <Badge tone={plan.approved ? 'blue' : 'amber'}>{t(plan.approved ? 'plan.approved' : 'plan.needsApproval')}</Badge>
           </Link>
         </li>
       ))}

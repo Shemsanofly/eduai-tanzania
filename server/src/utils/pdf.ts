@@ -1,9 +1,9 @@
 import PDFDocument from 'pdfkit';
 
-const NAVY = '#0F2340';
-const TEAL = '#0B7A75';
-const MUTED = '#5B6678';
-const LINE = '#DDD8CC';
+const NAVY = '#0A1C40';
+const BRAND = '#2558C9';
+const MUTED = '#566178';
+const LINE = '#E0E5EF';
 const LEFT = 50;
 
 export interface PdfTable {
@@ -24,8 +24,8 @@ export class PdfBuilder {
 
   constructor(title: string, subtitle: string) {
     this.doc.info.Title = printable(title);
-    this.doc.rect(0, 0, this.doc.page.width, 8).fill(TEAL);
-    this.doc.fillColor(TEAL).font('Helvetica-Bold').fontSize(10).text('EduAI Tanzania', LEFT, 34);
+    this.doc.rect(0, 0, this.doc.page.width, 8).fill(BRAND);
+    this.doc.fillColor(BRAND).font('Helvetica-Bold').fontSize(10).text('EduAI Tanzania', LEFT, 34);
     this.doc.fillColor(NAVY).fontSize(20).text(printable(title), LEFT, 52);
     this.doc.fillColor(MUTED).font('Helvetica').fontSize(10).text(printable(subtitle));
     this.doc.moveDown(1);
@@ -45,8 +45,8 @@ export class PdfBuilder {
   notice(text: string): this {
     const y = this.doc.y;
     const height = this.doc.font('Helvetica-Bold').fontSize(10).heightOfString(printable(text), { width: this.width - 24 }) + 16;
-    this.doc.rect(LEFT, y, this.width, height).fill('#FBF0D9');
-    this.doc.fillColor('#6B4A00').text(printable(text), LEFT + 12, y + 8, { width: this.width - 24 });
+    this.doc.rect(LEFT, y, this.width, height).fill('#FDF3D8');
+    this.doc.fillColor('#6F4A00').text(printable(text), LEFT + 12, y + 8, { width: this.width - 24 });
     this.doc.x = LEFT;
     this.doc.y = y + height + 10;
     return this;

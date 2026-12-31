@@ -26,7 +26,7 @@ export function NotificationBell() {
   const unread = data?.unread ?? 0;
   return (
     <Menu.Root modal={false}>
-      <Menu.Trigger className="relative rounded-md p-2.5 text-navy hover:bg-sand" aria-label={t('notifications.unread', { count: unread })}>
+      <Menu.Trigger className="relative rounded-full p-2.5 text-navy hover:bg-sand" aria-label={t('notifications.unread', { count: unread })}>
         <Bell className="size-5" aria-hidden />
         <AnimatePresence>
           {unread > 0 && (
@@ -38,12 +38,12 @@ export function NotificationBell() {
         </AnimatePresence>
       </Menu.Trigger>
       <Menu.Portal>
-        <Menu.Content align="end" sideOffset={8} collisionPadding={12} className="z-40 w-[min(24rem,calc(100vw-1.5rem))] overflow-hidden rounded-lg border border-line bg-white shadow-xl">
-          <p className="border-b border-line px-4 py-3 font-display text-lg font-semibold text-navy">{t('notifications.title')}</p>
+        <Menu.Content align="end" sideOffset={8} collisionPadding={12} className="z-40 w-[min(24rem,calc(100vw-1.5rem))] overflow-hidden rounded-lg border border-line bg-white shadow-lift">
+          <p className="border-b border-line px-4 py-3 text-lg font-bold text-navy">{t('notifications.title')}</p>
           <div className="max-h-96 overflow-y-auto">
             {data?.notifications.slice(0, 6).map((notice) => (
-              <Menu.Item key={notice.id} onSelect={() => open(notice)} className="flex cursor-pointer gap-3 border-b border-line/70 px-4 py-3 outline-none data-highlighted:bg-teal-wash/60">
-                <span className={`mt-2 size-2 shrink-0 rounded-full ${notice.readAt ? 'bg-transparent' : 'bg-teal'}`} aria-hidden />
+              <Menu.Item key={notice.id} onSelect={() => open(notice)} className="flex cursor-pointer gap-3 border-b border-line/70 px-4 py-3 outline-none data-highlighted:bg-brand-wash/60">
+                <span className={`mt-2 size-2 shrink-0 rounded-full ${notice.readAt ? 'bg-transparent' : 'bg-brand'}`} aria-hidden />
                 <span className="min-w-0">
                   <span className={`block text-[15px] ${notice.readAt ? '' : 'font-semibold text-navy'}`}>{pick(notice.titleEn, notice.titleSw)}</span>
                   <span className="line-clamp-2 text-sm text-muted">{pick(notice.bodyEn, notice.bodySw)}</span>
@@ -53,7 +53,7 @@ export function NotificationBell() {
             ))}
             {data?.notifications.length === 0 && <p className="px-4 py-8 text-center text-[15px] text-muted">{t('notifications.empty')}</p>}
           </div>
-          <Menu.Item onSelect={() => void navigate('/app/notifications')} className="cursor-pointer px-4 py-3 text-center text-[15px] font-semibold text-teal-dark outline-none data-highlighted:bg-teal-wash/60">{t('notifications.all')}</Menu.Item>
+          <Menu.Item onSelect={() => void navigate('/app/notifications')} className="cursor-pointer px-4 py-3 text-center text-[15px] font-semibold text-brand-dark outline-none data-highlighted:bg-brand-wash/60">{t('notifications.all')}</Menu.Item>
         </Menu.Content>
       </Menu.Portal>
     </Menu.Root>

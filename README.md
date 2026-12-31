@@ -7,6 +7,7 @@ computer and on a phone.
 
 | Document | What it holds |
 |---|---|
+| [Group 8.docx](<Group 8.docx>) | The project report |
 | [docs/demonstration.md](docs/demonstration.md) | Four scenarios to show, step by step |
 | [docs/uml-mapping.md](docs/uml-mapping.md) | Where every element of the nine diagrams is in the code |
 | [docs/design.md](docs/design.md) | Architecture, assumptions and decisions |
