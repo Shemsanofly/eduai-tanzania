@@ -1,15 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { signCallback } from '../src/services/subscription/gateways/signature.js';
+import { planOf } from '../src/services/subscription/plans.js';
 import { expireSubscriptions, failStalePayments } from '../src/services/subscription/subscription.service.js';
 import { addDays } from '../src/utils/numbers.js';
-import { anonymous, as, classroom, createPlan, prisma } from './helpers.js';
+import { anonymous, as, classroom, prisma } from './helpers.js';
+
+const plan = planOf('MONTHLY');
 
 async function pending() {
   const room = await classroom({ premium: false });
-  const plan = await createPlan(150_000, 30);
   const created = await as(room.admin).post('/subscriptions', { planCode: plan.code, provider: 'MPESA', phone: '0754123456' });
   expect(created.status).toBe(201);
-  return { ...room, plan, subscription: created.body.subscription, payment: created.body.payment };
+  return { ...room, subscription: created.body.subscription, payment: created.body.payment };
 }
 const pin = (admin: { id: string }, reference: string, outcome: string) => as(admin).post('/sandbox/confirm-pin', { reference, outcome });
 const premium = async (student: { id: string }) => (await as(student).post('/tutor/ask', { question: 'What is density?', language: 'EN' })).status === 201;
@@ -71,7 +73,7 @@ describe('subscription payment', () => {
 
   it('handles repeated and simultaneous callbacks once', async () => {
     const { admin, subscription, payment } = await pending();
-    await prisma.sandboxTransaction.update({ where: { reference: payment.reference }, data: { state: 'PAID', amountPaid: 150_000 } });
+    await prisma.payment.update({ where: { reference: payment.reference }, data: { sandboxState: 'PAID', sandboxPaid: 150_000 } });
     await Promise.all([callback(payment.reference, 'SUCCESS'), callback(payment.reference, 'SUCCESS'), callback(payment.reference, 'SUCCESS')]);
     const { expiry } = await state(subscription.id);
     await callback(payment.reference, 'SUCCESS');
@@ -89,7 +91,7 @@ describe('subscription payment', () => {
     expect((await state(subscription.id)).status).toBe('ACTIVE');
     const { payments } = (await as(admin).get('/payments')).body;
     expect(payments).toHaveLength(2);
-    expect(payments[0].planNameSw).toBe((await prisma.subscriptionPlan.findFirstOrThrow({ where: { nameEn: payments[0].planName } })).nameSw);
+    expect(payments[0].planNameSw).toBe(plan.nameSw);
   });
 
   it('times out when nobody answers the PIN prompt', async () => {
@@ -103,7 +105,7 @@ describe('subscription payment', () => {
 
 describe('subscription life', () => {
   it('switches premium off at expiry even before the scheduled job, then renews', async () => {
-    const { admin, student, subscription, payment, plan } = await pending();
+    const { admin, student, subscription, payment } = await pending();
     await pin(admin, payment.reference, 'PAY');
     await prisma.subscription.update({ where: { id: subscription.id }, data: { expiry: addDays(new Date(), -1) } });
     expect(await premium(student)).toBe(false);
@@ -116,7 +118,7 @@ describe('subscription life', () => {
   });
 
   it('refuses transitions that are not in the state machine', async () => {
-    const { admin, subscription, payment, plan } = await pending();
+    const { admin, subscription, payment } = await pending();
     const pay = { provider: 'MPESA', phone: '0754123456' };
     expect((await as(admin).post('/subscriptions', { planCode: plan.code, ...pay })).body.error.code).toBe('SUBSCRIPTION_EXISTS');
     expect((await as(admin).post(`/subscriptions/${subscription.id}/cancel`)).body.error.code).toBe('INVALID_TRANSITION');
@@ -125,7 +127,7 @@ describe('subscription life', () => {
   });
 
   it('can be cancelled after a failed payment, and a new one started', async () => {
-    const { admin, subscription, payment, plan } = await pending();
+    const { admin, subscription, payment } = await pending();
     await pin(admin, payment.reference, 'DECLINE');
     expect((await as(admin).post(`/subscriptions/${subscription.id}/cancel`)).body.subscription.status).toBe('CANCELLED');
     expect((await as(admin).post('/subscriptions', { planCode: plan.code, provider: 'MPESA', phone: '0754123456' })).status).toBe(201);
@@ -142,7 +144,6 @@ describe('subscription life', () => {
 
   it('refuses phone numbers that are not Tanzanian mobile numbers', async () => {
     const { admin } = await classroom({ premium: false });
-    const plan = await createPlan();
     expect((await as(admin).post('/subscriptions', { planCode: plan.code, provider: 'MPESA', phone: '12345' })).status).toBe(400);
   });
 });
@@ -155,7 +156,7 @@ describe('a payment that arrives after the prompt timed out', () => {
     expect((await state(room.subscription.id)).status).toBe('PAYMENT_FAILED');
     return room;
   }
-  const arrives = (reference: string, amountPaid: number) => prisma.sandboxTransaction.update({ where: { reference }, data: { state: 'PAID', amountPaid } });
+  const arrives = (reference: string, sandboxPaid: number) => prisma.payment.update({ where: { reference }, data: { sandboxState: 'PAID', sandboxPaid } });
 
   it('withdraws the prompt, so it cannot be answered any more', async () => {
     const { admin, payment } = await timedOut();

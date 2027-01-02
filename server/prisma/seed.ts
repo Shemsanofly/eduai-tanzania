@@ -2,9 +2,10 @@ import { randomUUID } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { env } from '../src/config/env.js';
-import type { Prisma } from '../src/generated/prisma/client.js';
+import { forStudents } from '../src/persistence/material.repository.js';
 import { updatePerformanceRecord } from '../src/persistence/performance.repository.js';
 import { prisma } from '../src/persistence/prisma.js';
+import { activitiesOf, json, newQuestions, questionsOf, type Answer, type MaterialProgress } from '../src/persistence/stored-lists.js';
 import type { AuthUser } from '../src/persistence/user.repository.js';
 import { analysePerformance, detectRisk } from '../src/services/aiengine/analysis.service.js';
 import { knowledge } from '../src/services/aiengine/knowledge/index.js';
@@ -17,6 +18,7 @@ import { sendFeedback } from '../src/services/monitoring/feedback.service.js';
 import { reply, startThread } from '../src/services/monitoring/message.service.js';
 import { publishTermReports } from '../src/services/monitoring/report.service.js';
 import { registerNotificationSubscribers } from '../src/services/notification/subscribers.js';
+import { planOf } from '../src/services/subscription/plans.js';
 import { hashPassword } from '../src/services/usermanagement/auth.service.js';
 import { randomCode } from '../src/utils/codes.js';
 import { addDays } from '../src/utils/numbers.js';
@@ -24,7 +26,7 @@ import { PdfBuilder } from '../src/utils/pdf.js';
 
 /**
  * Demonstration data. All people, schools, phone numbers and payments are invented.
- * Running it twice changes nothing: plans are upserted and an existing demonstration school is left alone.
+ * Running it twice changes nothing: an existing demonstration school is left alone.
  * Results are stored through the same analysis, review and notification code the application uses.
  */
 const PASSWORD = 'Elimu2026!';
@@ -47,17 +49,7 @@ function sequence(seed: number): () => number {
 }
 const random = sequence(2026);
 
-async function plans() {
-  const list = [
-    { code: 'MONTHLY', nameEn: 'Monthly', nameSw: 'Kila mwezi', priceTzs: 150_000, durationDays: 30, featured: false, descriptionEn: 'Try the AI services for one month.', descriptionSw: 'Jaribu huduma za AI kwa mwezi mmoja.' },
-    { code: 'TERM', nameEn: 'School term', nameSw: 'Muhula', priceTzs: 450_000, durationDays: 120, featured: true, descriptionEn: 'Covers a full term, including examinations.', descriptionSw: 'Unatosha muhula mzima, pamoja na mitihani.' },
-    { code: 'ANNUAL', nameEn: 'Full year', nameSw: 'Mwaka mzima', priceTzs: 1_200_000, durationDays: 365, featured: false, descriptionEn: 'Both terms and the holidays between them.', descriptionSw: 'Mihula yote miwili na likizo katikati yake.' },
-  ];
-  for (const { code, ...plan } of list) await prisma.subscriptionPlan.upsert({ where: { code }, create: { code, ...plan }, update: plan });
-}
-
 async function main() {
-  await plans();
   if (await prisma.school.findUnique({ where: { code: SCHOOL_CODE } })) {
     console.log('The demonstration school already exists, so nothing was changed.');
     return;
@@ -70,13 +62,13 @@ async function main() {
     return { fullName: name, email: `${email}@eduai.example`, passwordHash, language, schoolId, phone: `+255${phone}`, createdAt: daysAgo(75) };
   };
   const admin = (name: string, email: string, schoolId: string, position: string, platformOperator = false) =>
-    prisma.user.create({ data: { ...base(name, email, schoolId), role: 'SCHOOL_ADMIN', schoolAdmin: { create: { position, platformOperator } } } });
+    prisma.user.create({ data: { ...base(name, email, schoolId), role: 'SCHOOL_ADMIN', position, platformOperator } });
   const teacher = (name: string, email: string, schoolId: string, subjects: string[], status: 'ACTIVE' | 'PENDING' = 'ACTIVE') =>
-    prisma.user.create({ data: { ...base(name, email, schoolId), role: 'TEACHER', status, teacher: { create: { subjects } } } });
+    prisma.user.create({ data: { ...base(name, email, schoolId), role: 'TEACHER', status, subjects } });
   const student = (name: string, email: string, schoolId: string, regNo: string, form: number, interests: string[], language: 'EN' | 'SW' = 'EN', linkCode = randomCode(8)) =>
-    prisma.user.create({ data: { ...base(name, email, schoolId, language), role: 'STUDENT', student: { create: { schoolId, regNo, form, interests, linkCode } } } });
+    prisma.user.create({ data: { ...base(name, email, schoolId, language), role: 'STUDENT', regNo, form, interests, linkCode } });
   const parent = (name: string, email: string, language: 'EN' | 'SW') =>
-    prisma.user.create({ data: { ...base(name, email, null, language), role: 'PARENT', parent: { create: {} } } });
+    prisma.user.create({ data: { ...base(name, email, null, language), role: 'PARENT' } });
 
   // ───────────── Schools and people ─────────────
   const [office, mlimani, bahari] = await Promise.all([
@@ -115,12 +107,12 @@ async function main() {
   const lulu = await student('Lulu Kassim', 'student.bahari', bahari.id, 'S2210/0004', 2, ['Mathematics']);
 
   // ───────────── Subscription of the first school ─────────────
-  const term = await prisma.subscriptionPlan.findUniqueOrThrow({ where: { code: 'TERM' } });
+  const term = planOf('TERM');
   const paidAt = daysAgo(35);
   const reference = `EDUAI-${randomCode(10)}`;
   await prisma.subscription.create({
     data: {
-      schoolId: mlimani.id, planId: term.id, status: 'ACTIVE', startsAt: paidAt, expiry: addDays(paidAt, term.durationDays), createdAt: paidAt,
+      schoolId: mlimani.id, planCode: term.code, status: 'ACTIVE', startsAt: paidAt, expiry: addDays(paidAt, term.durationDays), createdAt: paidAt,
       payments: {
         create: [
           { reference: `EDUAI-${randomCode(10)}`, provider: 'AIRTEL_MONEY', phone: '+255700000101', amount: term.priceTzs, planName: term.nameEn, status: 'FAILED', failureReason: 'DECLINED', simulated: true, createdAt: daysAgo(35, 8) },
@@ -133,10 +125,10 @@ async function main() {
   // ───────────── Courses, materials and quizzes ─────────────
   const topic = (id: string) => knowledge.find((t) => t.id === id)!;
   const words = (q: BankQuestion, sw: boolean) => (sw ? q.sw : q.en);
-  const questions = (id: string, sw = false, extra = 0): Prisma.QuestionCreateWithoutAssignmentInput[] => {
+  const questions = (id: string, sw = false, extra = 0) => {
     const t = topic(id);
     const items = [...t.questions, ...Array.from({ length: t.generate ? extra : 0 }, (_, i) => t.generate!(i))];
-    return items.map((q, i) => ({ position: i + 1, type: q.type, text: words(q, sw).text, options: words(q, sw).options ?? [], answerKey: q.answerKey, explanation: words(q, sw).explanation, topic: (sw ? t.sw : t.en).name, marks: 1 }));
+    return newQuestions(items.map((q) => ({ type: q.type, text: words(q, sw).text, options: words(q, sw).options ?? [], answerKey: q.answerKey, explanation: words(q, sw).explanation, topic: (sw ? t.sw : t.en).name })));
   };
   const note = (id: string, sw = false) => {
     const lesson = sw ? topic(id).sw : topic(id).en;
@@ -173,15 +165,16 @@ async function main() {
     data: { courseId: biology.id, type: 'LINK', title: 'Malaria facts from the World Health Organization', topic: topic('malaria').en.name, description: 'Opens the WHO website', fileUrl: 'https://www.who.int/news-room/fact-sheets/detail/malaria', createdAt: daysAgo(20) },
   });
 
-  const quiz = (courseId: string, id: string, published: number, due: number, sw = false, extra = 0) => {
+  const quiz = async (courseId: string, id: string, published: number, due: number, sw = false, extra = 0) => {
     const name = (sw ? topic(id).sw : topic(id).en).name;
-    return prisma.assignment.create({
+    const list = questions(id, sw, extra);
+    const { title, id: quizId } = await prisma.assignment.create({
       data: {
         courseId, type: 'QUIZ', title: sw ? `Jaribio: ${name}` : `Quiz: ${name}`, topic: name, maxAttempts: 2, approvedAt: daysAgo(published), published: true, publishedAt: daysAgo(published), createdAt: daysAgo(published),
-        dueDate: due > 0 ? daysAgo(due, 20) : addDays(now, -due), questions: { create: questions(id, sw, extra) },
+        dueDate: due > 0 ? daysAgo(due, 20) : addDays(now, -due), questions: json(list),
       },
-      include: { questions: true },
     });
+    return { id: quizId, title, questions: list };
   };
   const everyone = [asha, juma, ...classmates];
   await prisma.enrollment.createMany({
@@ -194,7 +187,7 @@ async function main() {
   });
 
   // Chance of a right answer. Asha improves and finds quadratics hard, Juma falls behind and skips work.
-  const past: { quiz: Awaited<ReturnType<typeof quiz>>; day: number; asha: number; juma: number | null; group: Prisma.UserGetPayload<object>[] }[] = [
+  const past: { quiz: Awaited<ReturnType<typeof quiz>>; day: number; asha: number; juma: number | null; group: { id: string }[] }[] = [
     { quiz: await quiz(maths.id, 'linear-equations', 52, 45, false, 4), day: 47, asha: 0.7, juma: 0.75, group: classmates },
     { quiz: await quiz(biology.id, 'cell-structure', 48, 41), day: 43, asha: 0.8, juma: 0.75, group: classmates },
     { quiz: await quiz(maths.id, 'percentages', 38, 31, false, 4), day: 33, asha: 0.8, juma: 0.45, group: classmates },
@@ -217,7 +210,7 @@ async function main() {
     await prisma.quizAttempt.create({
       data: {
         studentId, assignmentId: work.id, attemptNumber: 1, status: 'GRADED', marksTotal: work.questions.length, marksAwarded: right.size, score: Math.round((right.size / work.questions.length) * 1000) / 10, submittedAt: at, gradedAt: at,
-        answers: { create: work.questions.map((q) => ({ questionId: q.id, correct: right.has(q.id), marksAwarded: right.has(q.id) ? 1 : 0, response: right.has(q.id) ? q.answerKey : wrongAnswer(q) })) },
+        answers: json(work.questions.map((q): Answer => ({ questionId: q.id, correct: right.has(q.id), marksAwarded: right.has(q.id) ? 1 : 0, response: right.has(q.id) ? q.answerKey : wrongAnswer(q) }))),
       },
     });
   };
@@ -234,38 +227,42 @@ async function main() {
   const written = await prisma.assignment.create({
     data: {
       courseId: maths.id, type: 'ASSIGNMENT', title: 'Measure your classroom', topic: topic('pythagoras').en.name, instructions: 'Work alone or in pairs. Use a tape measure or count your steps.', approvedAt: daysAgo(4), published: true, publishedAt: daysAgo(4), dueDate: addDays(now, 8),
-      questions: { create: [
-        { position: 1, type: 'WRITTEN', text: 'Measure the length and width of your classroom. Use Pythagoras to work out the diagonal and show every step.', topic: topic('pythagoras').en.name, marks: 6, explanation: 'Square both sides, add, then take the square root.' },
-        { position: 2, type: 'WRITTEN', text: 'Measure the diagonal too. How far is it from your calculation, and why might they differ?', topic: topic('pythagoras').en.name, marks: 4, explanation: 'Measuring is never exact, and the corners may not be perfect right angles.' },
-      ] },
+      questions: json(newQuestions([
+        { type: 'WRITTEN', text: 'Measure the length and width of your classroom. Use Pythagoras to work out the diagonal and show every step.', topic: topic('pythagoras').en.name, marks: 6, explanation: 'Square both sides, add, then take the square root.' },
+        { type: 'WRITTEN', text: 'Measure the diagonal too. How far is it from your calculation, and why might they differ?', topic: topic('pythagoras').en.name, marks: 4, explanation: 'Measuring is never exact, and the corners may not be perfect right angles.' },
+      ])),
     },
-    include: { questions: true },
+    omit: { questions: false },
   });
   for (const [s, texts] of [
     [classmates[0]!, ['The room is 8 m by 6 m. 64 + 36 = 100, so the diagonal is 10 m.', 'I measured 9.9 m. The tape was not completely straight.']],
     [classmates[3]!, ['Length 9 m, width 7 m. 81 + 49 = 130. The square root is about 11.4 m.', 'I measured 11.5 m. One corner has a broken wall.']],
   ] as const) {
     await prisma.quizAttempt.create({
-      data: { studentId: s.id, assignmentId: written.id, attemptNumber: 1, status: 'SUBMITTED', marksTotal: 10, submittedAt: daysAgo(1, 16), answers: { create: written.questions.sort((x, y) => x.position - y.position).map((q, i) => ({ questionId: q.id, response: texts[i]! })) } },
+      data: { studentId: s.id, assignmentId: written.id, attemptNumber: 1, status: 'SUBMITTED', marksTotal: 10, submittedAt: daysAgo(1, 16), answers: json(questionsOf(written).map((q, i): Answer => ({ questionId: q.id, response: texts[i]!, correct: null, marksAwarded: null }))) },
     });
   }
 
   // An AI draft that waits for the teacher's approval, and one approved lesson plan.
   const demo = new DemoProvider();
-  await prisma.assignment.create({ data: { courseId: physics.id, type: 'QUIZ', title: 'Forces: revision', topic: topic('forces').en.name, source: 'AI', aiProvider: demo.name, questions: { create: questions('forces') } } });
+  await prisma.assignment.create({ data: { courseId: physics.id, type: 'QUIZ', title: 'Forces: revision', topic: topic('forces').en.name, source: 'AI', aiProvider: demo.name, questions: json(questions('forces')) } });
   const content = await demo.lessonPlan({ topic: 'Statistics', subject: 'Mathematics', form: 2, minutes: 80, language: 'EN' });
-  await prisma.lessonPlan.create({ data: { courseId: maths.id, teacherId: grace.id, topic: topic('statistics').en.name, language: 'EN', content: content as unknown as Prisma.InputJsonValue, source: 'AI', aiProvider: demo.name, approved: true, approvedAt: daysAgo(2) } });
+  await prisma.material.create({
+    data: { courseId: maths.id, type: 'LESSON_PLAN', title: topic('statistics').en.name, topic: topic('statistics').en.name, teacherId: grace.id, language: 'EN', content: json(content), source: 'AI', aiProvider: demo.name, approvedAt: daysAgo(2) },
+  });
 
   // ───────────── Reading progress and sign-ins, for progress bars and usage figures ─────────────
-  const materials = await prisma.material.findMany({ where: { course: { schoolId: mlimani.id } }, include: { course: { include: { enrollments: true } } } });
+  const opened = new Map<string, MaterialProgress>();
+  const materials = await prisma.material.findMany({ where: { ...forStudents, course: { schoolId: mlimani.id } }, include: { course: { include: { enrollments: true } } } });
   for (const m of materials) {
-    for (const { studentId } of m.course.enrollments) {
+    for (const { id, studentId } of m.course.enrollments) {
       const chance = studentId === asha.id ? 0.7 : studentId === juma.id ? 0.2 : (skill.get(studentId) ?? 0.5);
       if (random() > chance || m.topic === topic('statistics').en.name || (studentId === asha.id && m.topic === topic('quadratic-equations').en.name)) continue;
-      const openedAt = daysAgo(Math.floor(random() * 30), 6 + Math.floor(random() * 12));
-      await prisma.materialProgress.create({ data: { studentId, materialId: m.id, openedAt, completedAt: random() > 0.15 ? openedAt : null } });
+      const openedAt = daysAgo(Math.floor(random() * 30), 6 + Math.floor(random() * 12)).toISOString();
+      opened.set(id, { ...opened.get(id), [m.id]: { openedAt, completedAt: random() > 0.15 ? openedAt : null } });
     }
   }
+  for (const [id, progress] of opened) await prisma.enrollment.update({ where: { id }, data: { materialProgress: json(progress) } });
   const people = [head, grace, joseph, fatuma, ...everyone];
   await prisma.auditLog.createMany({
     data: Array.from({ length: 14 }, (_, day) => people.filter(() => random() < (isWeekend(day) ? 0.2 : 0.6)).map((p) => ({ schoolId: mlimani.id, actorId: p.id, action: 'SIGNED_IN', entityType: 'User', entityId: p.id, createdAt: daysAgo(day, 5 + Math.floor(random() * 12)) }))).flat(),
@@ -277,13 +274,14 @@ async function main() {
   const actor = ({ id, role, fullName, language, schoolId }: Omit<AuthUser, 'platformOperator'>): AuthUser => ({ id, role, fullName, language, schoolId, platformOperator: false });
   const pending = async (studentId: string, courseId: string) => {
     await analysePerformance(studentId, courseId);
-    return prisma.recommendation.findFirst({ where: { studentId, courseId, status: 'PENDING_REVIEW' }, include: { activities: true } });
+    return prisma.recommendation.findFirst({ where: { studentId, courseId, status: 'PENDING_REVIEW' } });
   };
 
   const biologyPlan = await pending(asha.id, biology.id);
   if (biologyPlan) {
     await reviewRecommendation(actor(joseph), biologyPlan.id, { decision: 'APPROVED' });
-    if (biologyPlan.activities.length > 1) await completeActivity(actor(asha), biologyPlan.id, biologyPlan.activities[0]!.id);
+    const [first, second] = activitiesOf(biologyPlan);
+    if (first && second) await completeActivity(actor(asha), biologyPlan.id, first.id);
   }
   const jumaPlan = await pending(juma.id, maths.id);
   if (jumaPlan) await reviewRecommendation(actor(grace), jumaPlan.id, { decision: 'APPROVED' });
@@ -302,12 +300,11 @@ async function main() {
   await sendFeedback(actor(grace), { studentId: asha.id, courseId: maths.id, body: 'Asha explains her steps clearly. Next she should practise finding the two numbers for factorising before she starts to write.' });
   await sendFeedback(actor(joseph), { studentId: asha.id, courseId: biology.id, body: 'Good drawings of plant cells. Remember to label the stomata.' });
   await sendFeedback(actor(grace), { studentId: juma.id, courseId: maths.id, body: 'Juma started the term well. I would like to see him on Wednesday after class to repeat percentages.' });
-  await publishTermReports({ ...actor(head), schoolId: mlimani.id }, `Term 1, ${now.getUTCFullYear()}`);
+  await publishTermReports({ ...actor(head), schoolId: mlimani.id }, `Term 1, ${now.getUTCFullYear()}`, daysAgo(1));
   await chatTutor.ask(asha.id, { question: 'What is photosynthesis?', language: 'EN' });
 
   // Everything above was created in one minute. Older notifications count as read.
   await prisma.notification.updateMany({ where: { userId: { in: [asha.id, mzazi.id] }, type: { in: ['REPORT_PUBLISHED', 'TEACHER_FEEDBACK'] } }, data: { readAt: now, createdAt: daysAgo(1) } });
-  await prisma.academicReport.updateMany({ where: { student: { schoolId: mlimani.id } }, data: { publishedAt: daysAgo(1) } });
 
   console.log(`Seeded two schools. Every account uses the password ${PASSWORD}`);
   console.log('  student@eduai.example   teacher@eduai.example   parent@eduai.example   admin@eduai.example');

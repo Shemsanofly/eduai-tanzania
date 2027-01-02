@@ -4,31 +4,31 @@ import type { MobileMoneyGateway, PaymentRequestDetails, TransactionResult } fro
 
 export type PinOutcome = 'PAY' | 'DECLINE' | 'WRONG_AMOUNT';
 
-/** Simulates M-Pesa, Airtel Money and Tigo Pesa with its own ledger table. No real money moves. */
+/** Simulates M-Pesa, Airtel Money and Tigo Pesa with two columns beside each payment. No real money moves. */
 export class SandboxGateway implements MobileMoneyGateway {
   readonly simulated = true;
 
-  async requestPayment(details: PaymentRequestDetails): Promise<void> {
-    await prisma.sandboxTransaction.create({ data: details });
+  async requestPayment({ reference }: PaymentRequestDetails): Promise<void> {
+    await prisma.payment.update({ where: { reference }, data: { sandboxState: 'AWAITING_PIN' } });
   }
 
   async verifyTransaction(reference: string): Promise<TransactionResult> {
-    const transaction = await prisma.sandboxTransaction.findUnique({ where: { reference } });
-    if (!transaction) return { status: 'FAILED', amountReceived: null, gatewayRef: null };
+    const prompt = await prisma.payment.findUnique({ where: { reference }, select: { id: true, sandboxState: true, sandboxPaid: true } });
+    if (!prompt?.sandboxState) return { status: 'FAILED', amountReceived: null, gatewayRef: null };
     const status = { AWAITING_PIN: 'PENDING', PAID: 'PAID', DECLINED: 'FAILED' } as const;
-    return { status: status[transaction.state], amountReceived: transaction.amountPaid, gatewayRef: `SBX${transaction.id.slice(0, 8).toUpperCase()}` };
+    return { status: status[prompt.sandboxState], amountReceived: prompt.sandboxPaid, gatewayRef: `SBX${prompt.id.slice(0, 8).toUpperCase()}` };
   }
 
   async cancelRequest(reference: string): Promise<void> {
-    await prisma.sandboxTransaction.updateMany({ where: { reference, state: 'AWAITING_PIN' }, data: { state: 'DECLINED' } });
+    await prisma.payment.updateMany({ where: { reference, sandboxState: 'AWAITING_PIN' }, data: { sandboxState: 'DECLINED' } });
   }
 
   /** Sequence message 51: confirmPIN(), pressed on the simulated phone. */
   async confirmPin(reference: string, outcome: PinOutcome): Promise<void> {
-    const transaction = await prisma.sandboxTransaction.findUniqueOrThrow({ where: { reference } });
-    const amountPaid = { PAY: transaction.amount, WRONG_AMOUNT: Math.floor(transaction.amount / 2), DECLINE: null }[outcome];
-    const { count } = await prisma.sandboxTransaction.updateMany({
-      where: { reference, state: 'AWAITING_PIN' }, data: { state: outcome === 'DECLINE' ? 'DECLINED' : 'PAID', amountPaid },
+    const { amount } = await prisma.payment.findUniqueOrThrow({ where: { reference } });
+    const sandboxPaid = { PAY: amount, WRONG_AMOUNT: Math.floor(amount / 2), DECLINE: null }[outcome];
+    const { count } = await prisma.payment.updateMany({
+      where: { reference, sandboxState: 'AWAITING_PIN' }, data: { sandboxState: outcome === 'DECLINE' ? 'DECLINED' : 'PAID', sandboxPaid },
     });
     if (!count) throw conflict('PROMPT_ANSWERED', 'This PIN prompt has already been answered.');
   }

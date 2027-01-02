@@ -1,4 +1,5 @@
-import type { Language } from '../../generated/prisma/client.js';
+import { randomUUID } from 'node:crypto';
+import type { Language, Message } from '../../generated/prisma/client.js';
 import { prisma } from '../../persistence/prisma.js';
 import { notFound } from '../../utils/errors.js';
 import { aiProvider } from './providers/index.js';
@@ -6,45 +7,56 @@ import { aiProvider } from './providers/index.js';
 /** Enough for a follow-up question without sending the whole history. */
 const HISTORY_TURNS = 12;
 
+const ofConversation = (studentId: string, conversationId: string) => ({ kind: 'TUTOR', studentId, conversationId }) as const;
+/** A conversation is called after its first question. */
+const titleOf = (firstQuestion: string) => firstQuestion.slice(0, 80);
+const present = ({ id, conversationId, senderId, body, aiProvider: provider, createdAt }: Message) =>
+  ({ id, conversationId, sender: senderId ? ('STUDENT' as const) : ('TUTOR' as const), content: body, provider, createdAt });
+
 /** ChatTutor.ask(question). */
 export async function ask(studentId: string, input: { question: string; language: Language; conversationId?: string }) {
-  const student = await prisma.student.findUniqueOrThrow({ where: { userId: studentId } });
-  const existing = input.conversationId
-    ? await prisma.chatConversation.findFirst({
-        where: { id: input.conversationId, studentId }, include: { messages: { orderBy: { createdAt: 'desc' }, take: HISTORY_TURNS } },
-      })
-    : null;
-  if (input.conversationId && !existing) throw notFound('The conversation');
+  const student = await prisma.user.findUniqueOrThrow({ where: { id: studentId }, select: { form: true } });
+  const earlier = input.conversationId
+    ? await prisma.message.findMany({ where: ofConversation(studentId, input.conversationId), orderBy: { createdAt: 'desc' }, take: HISTORY_TURNS })
+    : [];
+  if (input.conversationId && !earlier.length) throw notFound('The conversation');
 
   const provider = aiProvider();
-  const history = (existing?.messages ?? []).reverse().map(({ sender, content }) => ({ sender, content }));
+  const history = earlier.reverse().map(present).map(({ sender, content }) => ({ sender, content }));
   // Answer first: when the provider fails, no half conversation is left behind.
-  const content = await provider.answer({ question: input.question, history, language: input.language, form: student.form });
+  const answer = await provider.answer({ question: input.question, history, language: input.language, form: student.form! });
 
-  const conversation = await prisma.chatConversation.upsert({
-    where: { id: existing?.id ?? '00000000-0000-0000-0000-000000000000' },
-    create: { studentId, title: input.question.slice(0, 80), language: input.language },
-    update: { language: input.language, updatedAt: new Date() },
-  });
+  const questionId = randomUUID();
+  const conversationId = input.conversationId ?? questionId;
+  const base = { ...ofConversation(studentId, conversationId), language: input.language };
   const askedAt = new Date();
-  await prisma.chatMessage.create({ data: { conversationId: conversation.id, sender: 'STUDENT', content: input.question, createdAt: askedAt } });
-  const reply = await prisma.chatMessage.create({
-    data: { conversationId: conversation.id, sender: 'TUTOR', content, provider: provider.name, createdAt: new Date(askedAt.getTime() + 1) },
-  });
-  return { conversation, reply };
+  const [, reply] = await prisma.$transaction([
+    prisma.message.create({ data: { ...base, id: questionId, senderId: studentId, body: input.question, createdAt: askedAt } }),
+    prisma.message.create({ data: { ...base, body: answer, aiProvider: provider.name, createdAt: new Date(askedAt.getTime() + 1) } }),
+  ]);
+  return { conversation: { id: conversationId }, reply: present(reply) };
 }
 
-export const listConversations = (studentId: string) =>
-  prisma.chatConversation.findMany({ where: { studentId }, orderBy: { updatedAt: 'desc' }, take: 50 });
+/** Newest first, by the last message in each. */
+export async function listConversations(studentId: string) {
+  const latest = await prisma.message.findMany({
+    where: { kind: 'TUTOR', studentId }, distinct: ['conversationId'], orderBy: { createdAt: 'desc' }, take: 50,
+    select: { conversationId: true, createdAt: true, language: true, conversation: { select: { body: true, createdAt: true } } },
+  });
+  return latest.map(({ conversationId, createdAt, language, conversation }) => ({
+    id: conversationId, title: titleOf(conversation.body), language, createdAt: conversation.createdAt, updatedAt: createdAt,
+  }));
+}
 
 export async function getConversation(studentId: string, id: string) {
-  const conversation = await prisma.chatConversation.findFirst({ where: { id, studentId }, include: { messages: { orderBy: { createdAt: 'asc' } } } });
-  if (!conversation) throw notFound('The conversation');
-  return conversation;
+  const messages = await prisma.message.findMany({ where: ofConversation(studentId, id), orderBy: { createdAt: 'asc' } });
+  const [first, last] = [messages[0], messages.at(-1)];
+  if (!first || !last) throw notFound('The conversation');
+  return { id, title: titleOf(first.body), language: last.language, createdAt: first.createdAt, updatedAt: last.createdAt, messages: messages.map(present) };
 }
 
 export async function deleteConversation(studentId: string, id: string): Promise<void> {
-  const { count } = await prisma.chatConversation.deleteMany({ where: { id, studentId } });
+  const { count } = await prisma.message.deleteMany({ where: ofConversation(studentId, id) });
   if (!count) throw notFound('The conversation');
 }
 

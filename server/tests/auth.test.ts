@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { PASSWORD, anonymous, as, createAdmin, createParent, createSchool, createStudent, createTeacher, prisma } from './helpers.js';
+import { json, sessionsOf } from '../src/persistence/stored-lists.js';
 import { randomCode } from '../src/utils/codes.js';
 
 const login = (email: string, password = PASSWORD) => anonymous.post('/api/auth/login').send({ email, password });
@@ -50,7 +51,9 @@ describe('sessions', () => {
     const second = refreshCookie(rotated);
 
     // Outside the short grace period for two tabs refreshing together.
-    await prisma.refreshToken.updateMany({ where: { userId: parent.id, replacedAt: { not: null } }, data: { replacedAt: new Date(Date.now() - 120_000) } });
+    const stored = sessionsOf(await prisma.user.findUniqueOrThrow({ where: { id: parent.id }, select: { sessions: true } }));
+    const old = new Date(Date.now() - 120_000).toISOString();
+    await prisma.user.update({ where: { id: parent.id }, data: { sessions: json(stored.map((s) => ({ ...s, replacedAt: s.replacedAt && old }))) } });
     expect((await anonymous.post('/api/auth/refresh').set('Cookie', first)).status).toBe(401);
     expect((await anonymous.post('/api/auth/refresh').set('Cookie', second)).status).toBe(401);
   });
@@ -71,9 +74,8 @@ describe('registration', () => {
     const response = await anonymous.post('/api/auth/register/student')
       .send({ ...person(`neema-${school.code}@test.tz`), joinCode: school.joinCode, regNo: 'S0101/0042', form: 2, interests: ['Biology'] });
     expect(response.status).toBe(201);
-    const student = await prisma.student.findUniqueOrThrow({ where: { userId: response.body.user.id } });
-    expect(student).toMatchObject({ schoolId: school.id, form: 2, interests: ['Biology'] });
-    const stored = await prisma.user.findUniqueOrThrow({ where: { id: student.userId } });
+    const stored = await prisma.user.findUniqueOrThrow({ where: { id: response.body.user.id } });
+    expect(stored).toMatchObject({ schoolId: school.id, form: 2, interests: ['Biology'] });
     expect(stored.passwordHash).toMatch(/^\$2[aby]\$/);
   });
 

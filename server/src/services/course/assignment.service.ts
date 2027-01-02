@@ -1,5 +1,6 @@
-import type { Language, Prisma } from '../../generated/prisma/client.js';
+import type { Assignment, Language, Prisma } from '../../generated/prisma/client.js';
 import { prisma } from '../../persistence/prisma.js';
+import { json, newQuestions, questionsOf } from '../../persistence/stored-lists.js';
 import type { AuthUser } from '../../persistence/user.repository.js';
 import { audit } from '../../utils/audit.js';
 import { badRequest, conflict, notFound } from '../../utils/errors.js';
@@ -9,42 +10,44 @@ import { sendPush } from '../notification/notification.service.js';
 import { templates } from '../notification/templates.js';
 import { readCourse, teachCourse } from './course.service.js';
 
-const withQuestions = { questions: { orderBy: { position: 'asc' } } } satisfies Prisma.AssignmentInclude;
-const numberedQuestions = (questions: AssignmentInput['questions']) => questions.map((question, index) => ({ ...question, position: index + 1 }));
+/** Questions hold the right answers, so a query has to ask for them. */
+const withQuestions = { questions: false } satisfies Prisma.AssignmentOmit;
+const present = <T extends Pick<Assignment, 'questions'>>(assignment: T) => ({ ...assignment, questions: questionsOf(assignment) });
 
 export async function createAssignment(user: AuthUser, courseId: string, input: AssignmentInput) {
   await teachCourse(user, courseId);
   const { questions, ...values } = input;
-  return prisma.assignment.create({
+  return present(await prisma.assignment.create({
     // A teacher's own work needs no separate approval. AI drafts do.
-    data: { ...values, courseId, source: 'MANUAL', approvedAt: new Date(), questions: { create: numberedQuestions(questions) } },
-    include: withQuestions,
-  });
+    data: { ...values, courseId, source: 'MANUAL', approvedAt: new Date(), questions: json(newQuestions(questions)) },
+    omit: withQuestions,
+  }));
 }
 
 /** Sequence messages 24 and 25: requestQuizDraft(topic, language), generateQuiz(). */
 export async function requestQuizDraft(user: AuthUser, courseId: string, request: { topic: string; language: Language; count: number }) {
   const course = await teachCourse(user, courseId);
   const { questions, provider } = await generateQuiz({ ...request, subject: course.subject, form: course.form });
-  return prisma.assignment.create({
+  return present(await prisma.assignment.create({
     data: {
       courseId, type: 'QUIZ', title: request.topic, topic: request.topic, source: 'AI', aiProvider: provider, approvedAt: null,
-      questions: { create: questions.map((question, index) => ({ ...question, topic: request.topic, position: index + 1, marks: 1 })) },
+      questions: json(newQuestions(questions.map((question) => ({ ...question, topic: request.topic })))),
     },
-    include: withQuestions,
-  });
+    omit: withQuestions,
+  }));
 }
 
 async function ownAssignment(user: AuthUser, id: string) {
-  const assignment = await prisma.assignment.findUnique({ where: { id }, include: { _count: { select: { attempts: true, questions: true } } } });
+  const assignment = await prisma.assignment.findUnique({ where: { id }, omit: withQuestions, include: { _count: { select: { attempts: true } } } });
   if (!assignment) throw notFound('The assignment');
   await teachCourse(user, assignment.courseId);
-  return assignment;
+  return { ...assignment, hasQuestions: questionsOf(assignment).length > 0 };
 }
 
 /** Students get the questions without the answers. Unpublished work does not exist for them. */
 export async function getAssignment(user: AuthUser, id: string) {
-  const assignment = await prisma.assignment.findUnique({ where: { id }, include: { ...withQuestions, course: { select: { id: true, title: true } } } });
+  const found = await prisma.assignment.findUnique({ where: { id }, omit: withQuestions, include: { course: { select: { id: true, title: true } } } });
+  const assignment = found && present(found);
   if (!assignment || (user.role === 'STUDENT' && !assignment.published)) throw notFound('The assignment');
   await readCourse(user, assignment.courseId);
   if (user.role !== 'STUDENT') return assignment;
@@ -62,13 +65,7 @@ export async function updateAssignment(user: AuthUser, id: string, changes: Assi
   const assignment = await ownAssignment(user, id);
   const { questions, ...values } = changes;
   if (questions && assignment._count.attempts) throw conflict('HAS_ATTEMPTS', 'Students have already submitted, so the questions cannot change.');
-  return prisma.$transaction(async (tx) => {
-    if (questions) {
-      await tx.question.deleteMany({ where: { assignmentId: id } });
-      await tx.question.createMany({ data: numberedQuestions(questions).map((question) => ({ ...question, assignmentId: id })) });
-    }
-    return tx.assignment.update({ where: { id }, data: values, include: withQuestions });
-  });
+  return present(await prisma.assignment.update({ where: { id }, data: { ...values, ...(questions && { questions: json(newQuestions(questions)) }) }, omit: withQuestions }));
 }
 
 export async function deleteAssignment(user: AuthUser, id: string): Promise<void> {
@@ -80,19 +77,19 @@ export async function deleteAssignment(user: AuthUser, id: string): Promise<void
 /** Sequence message 26: editAndApprove(quiz). */
 export async function approveAssignment(user: AuthUser, id: string) {
   const assignment = await ownAssignment(user, id);
-  if (!assignment._count.questions) throw badRequest('NO_QUESTIONS', 'Add at least one question first.');
-  const approved = await prisma.assignment.update({ where: { id }, data: { approvedAt: assignment.approvedAt ?? new Date() }, include: withQuestions });
+  if (!assignment.hasQuestions) throw badRequest('NO_QUESTIONS', 'Add at least one question first.');
+  const approved = await prisma.assignment.update({ where: { id }, data: { approvedAt: assignment.approvedAt ?? new Date() }, omit: withQuestions });
   await audit({ schoolId: user.schoolId, actorId: user.id, action: 'AI_CONTENT_APPROVED', entityType: 'Assignment', entityId: id });
-  return approved;
+  return present(approved);
 }
 
 /** Sequence messages 27 to 29: publishAssignment(dueDate), notifyEnrolled, newAssignmentAlert. */
 export async function publishAssignment(user: AuthUser, id: string, dueDate: Date) {
   const assignment = await ownAssignment(user, id);
-  if (!assignment._count.questions) throw badRequest('NO_QUESTIONS', 'Add at least one question first.');
+  if (!assignment.hasQuestions) throw badRequest('NO_QUESTIONS', 'Add at least one question first.');
   if (!assignment.approvedAt) throw conflict('NOT_APPROVED', 'Review and approve this AI draft before you publish it.');
   const published = await prisma.assignment.update({
-    where: { id }, data: { published: true, dueDate, publishedAt: assignment.publishedAt ?? new Date() }, include: { ...withQuestions, course: { select: { title: true } } },
+    where: { id }, data: { published: true, dueDate, publishedAt: assignment.publishedAt ?? new Date() }, omit: withQuestions, include: { course: { select: { title: true } } },
   });
   if (!assignment.published) {
     await notifyEnrolled(published.courseId, id, templates.newAssignment(published.title, published.course.title, dueDate));
@@ -100,7 +97,7 @@ export async function publishAssignment(user: AuthUser, id: string, dueDate: Dat
   } else if (assignment.dueDate?.getTime() !== dueDate.getTime()) {
     await notifyEnrolled(published.courseId, id, templates.dueDateChanged(published.title, published.course.title, dueDate));
   }
-  return published;
+  return present(published);
 }
 
 async function notifyEnrolled(courseId: string, assignmentId: string, content: ReturnType<typeof templates.newAssignment>): Promise<void> {
@@ -110,9 +107,8 @@ async function notifyEnrolled(courseId: string, assignmentId: string, content: R
 
 export async function listSubmissions(user: AuthUser, id: string) {
   await ownAssignment(user, id);
-  const attempts = await prisma.quizAttempt.findMany({
-    where: { assignmentId: id }, orderBy: [{ status: 'asc' }, { submittedAt: 'desc' }],
-    include: { student: { select: { regNo: true, user: { select: { fullName: true } } } } },
+  return prisma.quizAttempt.findMany({
+    where: { assignmentId: id }, orderBy: [{ status: 'asc' }, { submittedAt: 'desc' }, { student: { fullName: 'asc' } }],
+    include: { student: { select: { id: true, fullName: true, regNo: true } } },
   });
-  return attempts.map(({ student, ...attempt }) => ({ ...attempt, student: { id: attempt.studentId, fullName: student.user.fullName, regNo: student.regNo } }));
 }

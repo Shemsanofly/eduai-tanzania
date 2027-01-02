@@ -1,7 +1,9 @@
 import { rm } from 'node:fs/promises';
 import path from 'node:path';
 import { env } from '../../config/env.js';
+import { forStudents, lessonPlanColumns, recordProgress } from '../../persistence/material.repository.js';
 import { prisma } from '../../persistence/prisma.js';
+import { progressOf } from '../../persistence/stored-lists.js';
 import type { AuthUser } from '../../persistence/user.repository.js';
 import { AppError, badRequest, notFound } from '../../utils/errors.js';
 import { removeStoredFile, storedPath } from '../../utils/stored-files.js';
@@ -36,11 +38,11 @@ export async function uploadMaterial(user: AuthUser, courseId: string, input: Ma
 }
 
 async function saveMaterial(data: Parameters<typeof prisma.material.create>[0]['data']) {
-  return prisma.material.create({ data, omit: { fileUrl: true } });
+  return prisma.material.create({ data, omit: { ...lessonPlanColumns, fileUrl: true } });
 }
 
 async function findMaterial(id: string) {
-  const material = await prisma.material.findUnique({ where: { id } });
+  const material = await prisma.material.findFirst({ where: { id, ...forStudents }, omit: lessonPlanColumns });
   if (!material) throw notFound('The material');
   return material;
 }
@@ -48,12 +50,10 @@ async function findMaterial(id: string) {
 export async function openMaterial(user: AuthUser, id: string) {
   const material = await findMaterial(id);
   await readCourse(user, material.courseId);
-  if (user.role === 'STUDENT') {
-    await prisma.materialProgress.upsert({ where: { studentId_materialId: { studentId: user.id, materialId: id } }, create: { studentId: user.id, materialId: id }, update: {} });
-  }
-  const progress = await prisma.materialProgress.findUnique({ where: { studentId_materialId: { studentId: user.id, materialId: id } } });
+  if (user.role === 'STUDENT') await recordProgress(user.id, material);
+  const enrollment = await prisma.enrollment.findUnique({ where: { studentId_courseId: { studentId: user.id, courseId: material.courseId } }, select: { materialProgress: true } });
   const { fileUrl, ...rest } = material;
-  return { ...rest, url: material.type === 'LINK' ? fileUrl : null, completed: !!progress?.completedAt };
+  return { ...rest, url: material.type === 'LINK' ? fileUrl : null, completed: !!enrollment && !!progressOf(enrollment)[id]?.completedAt };
 }
 
 /** Material.download(): the only way to a file, and only for people who may read the course. */
@@ -67,17 +67,14 @@ export async function downloadMaterial(user: AuthUser, id: string) {
 export async function setMaterialProgress(user: AuthUser, id: string, completed: boolean): Promise<void> {
   const material = await findMaterial(id);
   await readCourse(user, material.courseId);
-  const completedAt = completed ? new Date() : null;
-  await prisma.materialProgress.upsert({
-    where: { studentId_materialId: { studentId: user.id, materialId: id } }, create: { studentId: user.id, materialId: id, completedAt }, update: { completedAt },
-  });
+  await recordProgress(user.id, material, completed);
 }
 
 export async function updateMaterial(user: AuthUser, id: string, changes: { title?: string; topic?: string; description?: string; body?: string }) {
   const material = await findMaterial(id);
   await teachCourse(user, material.courseId);
   const { body, ...rest } = changes;
-  return prisma.material.update({ where: { id }, data: { ...rest, ...(material.type === 'NOTE' && body ? { body } : {}) }, omit: { fileUrl: true } });
+  return prisma.material.update({ where: { id }, data: { ...rest, ...(material.type === 'NOTE' && body ? { body } : {}) }, omit: { ...lessonPlanColumns, fileUrl: true } });
 }
 
 export async function deleteMaterial(user: AuthUser, id: string): Promise<void> {

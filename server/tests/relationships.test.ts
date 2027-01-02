@@ -31,10 +31,7 @@ describe('database rules', () => {
 
   it('refuses a verified payment whose amount differs from the expected amount', async () => {
     const school = await createSchool();
-    const plan = await prisma.subscriptionPlan.create({
-      data: { code: `C-${school.code}`, nameEn: 'P', nameSw: 'P', descriptionEn: '', descriptionSw: '', priceTzs: 1000, durationDays: 30 },
-    });
-    const subscription = await prisma.subscription.create({ data: { schoolId: school.id, planId: plan.id } });
+    const subscription = await prisma.subscription.create({ data: { schoolId: school.id, planCode: 'TERM' } });
     await expect(
       prisma.payment.create({
         data: { subscriptionId: subscription.id, reference: `R-${school.code}`, provider: 'MPESA', phone: '+255700000000', amount: 1000, amountReceived: 900, planName: 'P', status: 'VERIFIED', simulated: true },

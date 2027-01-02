@@ -41,8 +41,8 @@ describe('user management', () => {
     const other = await createStudent(school.id);
     const change = (body: object) => as(admin).patch(`/admin/users/${student.id}`, body);
     await change({ fullName: 'Asha J. Mushi', form: 3, regNo: 's77/1' }).expect(200);
-    expect(await prisma.student.findUniqueOrThrow({ where: { userId: student.id }, include: { user: true } })).toMatchObject({ form: 3, regNo: 'S77/1', user: { fullName: 'Asha J. Mushi' } });
-    expect((await change({ regNo: other.student!.regNo })).body.error.code).toBe('REG_NO_IN_USE');
+    expect(await prisma.user.findUniqueOrThrow({ where: { id: student.id } })).toMatchObject({ form: 3, regNo: 'S77/1', fullName: 'Asha J. Mushi' });
+    expect((await change({ regNo: other.regNo })).body.error.code).toBe('REG_NO_IN_USE');
     expect((await as(admin).patch(`/admin/users/${teacher.id}`, { form: 3 })).status).toBe(400);
     await change({ email: `new-${student.id}@school.example` }).expect(200);
     expect((await prisma.user.findUniqueOrThrow({ where: { id: student.id } })).email).toBe(`new-${student.id}@school.example`);
@@ -105,11 +105,11 @@ describe('parent and student links', () => {
     const { student, school } = await classroom();
     const parent = await createParent();
     const attempt = (linkCode: string) =>
-      as(parent).post('/parent/links', { schoolCode: school.code, regNo: student.student!.regNo, linkCode, relationship: 'Mother' });
+      as(parent).post('/parent/links', { schoolCode: school.code, regNo: student.regNo, linkCode, relationship: 'Mother' });
     expect((await attempt('WRONGONE')).body.error.code).toBe('LINK_DETAILS_WRONG');
-    expect((await attempt(student.student!.linkCode)).status).toBe(201);
+    expect((await attempt(student.linkCode)).status).toBe(201);
     expect((await as(parent).get('/parent/links')).body.students).toHaveLength(1);
-    expect((await attempt(student.student!.linkCode)).body.error.code).toBe('ALREADY_LINKED');
+    expect((await attempt(student.linkCode)).body.error.code).toBe('ALREADY_LINKED');
   });
 
   it('lets the administrator remove a link and issue a new code', async () => {
@@ -117,7 +117,7 @@ describe('parent and student links', () => {
     const parent = await createParent();
     const link = await prisma.parentStudentLink.create({ data: { parentId: parent.id, studentId: student.id } });
     expect((await as(admin).del(`/admin/links/${link.id}`)).status).toBe(204);
-    const before = student.student!.linkCode;
+    const before = student.linkCode;
     const after = await as(admin).post(`/admin/students/${student.id}/link-code`);
     expect(after.body.linkCode).not.toBe(before);
   });

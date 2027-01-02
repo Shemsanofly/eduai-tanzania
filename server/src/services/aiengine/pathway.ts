@@ -1,5 +1,6 @@
-import type { ActivityKind, Language } from '../../generated/prisma/client.js';
+import type { Language } from '../../generated/prisma/client.js';
 import type { CourseHistory } from '../../persistence/performance.repository.js';
+import type { ActivityKind } from '../../persistence/stored-lists.js';
 
 /** Below this mastery a topic needs more practice. */
 export const WEAK_BELOW = 60;

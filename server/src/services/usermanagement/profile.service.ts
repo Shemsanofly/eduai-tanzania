@@ -1,4 +1,5 @@
 import { prisma } from '../../persistence/prisma.js';
+import { roleDetails } from '../../persistence/user.repository.js';
 import type { ProfileChanges } from '../../validators/user.validators.js';
 
 /** What a signed-in person may know about their own account. Never includes the password hash. */
@@ -8,12 +9,10 @@ export async function getProfile(userId: string) {
     select: {
       id: true, fullName: true, email: true, role: true, language: true, phone: true, status: true, createdAt: true,
       school: { select: { id: true, name: true, region: true, district: true, code: true } },
-      student: { select: { regNo: true, form: true, interests: true, linkCode: true } },
-      teacher: { select: { subjects: true } },
-      schoolAdmin: { select: { position: true, platformOperator: true } },
+      regNo: true, form: true, interests: true, linkCode: true, subjects: true, position: true, platformOperator: true,
     },
   });
-  return user;
+  return roleDetails(user);
 }
 
 export async function updateProfile(userId: string, changes: ProfileChanges) {
@@ -23,9 +22,9 @@ export async function updateProfile(userId: string, changes: ProfileChanges) {
     where: { id: userId },
     data: {
       ...account,
-      ...(role === 'STUDENT' && interests ? { student: { update: { interests } } } : {}),
-      ...(role === 'TEACHER' && subjects ? { teacher: { update: { subjects } } } : {}),
-      ...(role === 'SCHOOL_ADMIN' && position ? { schoolAdmin: { update: { position } } } : {}),
+      ...(role === 'STUDENT' && interests ? { interests } : {}),
+      ...(role === 'TEACHER' && subjects ? { subjects } : {}),
+      ...(role === 'SCHOOL_ADMIN' && position ? { position } : {}),
     },
   });
   return getProfile(userId);

@@ -1,6 +1,8 @@
-import type { AttemptStatus } from '../generated/prisma/client.js';
+import type { AttemptStatus, Prisma } from '../generated/prisma/client.js';
 import { clamp, mean, round1 } from '../utils/numbers.js';
+import { forStudents } from './material.repository.js';
 import { prisma } from './prisma.js';
+import { progressOf, withQuestions } from './stored-lists.js';
 
 export interface TopicMastery {
   topic: string;
@@ -41,22 +43,19 @@ const RECENCY = 0.75;
 export async function getLearningHistory(studentId: string, courseId?: string): Promise<CourseHistory[]> {
   const enrollments = await prisma.enrollment.findMany({
     where: { studentId, courseId },
-    orderBy: { createdAt: 'asc' },
+    // By title as well: a whole class is often enrolled at the same moment.
+    orderBy: [{ createdAt: 'asc' }, { course: { title: 'asc' } }],
     select: {
-      createdAt: true,
+      createdAt: true, materialProgress: true,
       course: {
         select: {
           id: true, title: true, subject: true, topics: true,
-          materials: { select: { topic: true, progress: { where: { studentId }, select: { completedAt: true } } } },
+          materials: { where: forStudents, select: { id: true } },
           assignments: {
-            where: { published: true },
+            where: { published: true }, orderBy: { createdAt: 'asc' },
             select: {
-              id: true, title: true, topic: true, dueDate: true,
-              attempts: {
-                where: { studentId },
-                orderBy: { submittedAt: 'asc' },
-                select: { status: true, score: true, submittedAt: true, answers: { select: { marksAwarded: true, question: { select: { topic: true, marks: true } } } } },
-              },
+              id: true, title: true, topic: true, dueDate: true, questions: true,
+              attempts: { where: { studentId }, orderBy: { submittedAt: 'asc' }, select: { status: true, score: true, submittedAt: true, answers: true } },
             },
           },
         },
@@ -64,7 +63,7 @@ export async function getLearningHistory(studentId: string, courseId?: string): 
     },
   });
 
-  return enrollments.map(({ course: { assignments, ...course }, createdAt: enrolledAt }) => {
+  return enrollments.map(({ course: { assignments, ...course }, createdAt: enrolledAt, ...enrollment }) => {
     const now = new Date();
     // Work that closed before the student joined was never theirs to do.
     const work = assignments.filter((a) => a.attempts.length > 0 || !a.dueDate || a.dueDate > enrolledAt);
@@ -79,11 +78,12 @@ export async function getLearningHistory(studentId: string, courseId?: string): 
       .sort((a, b) => a.at.getTime() - b.at.getTime());
 
     const assignmentsDone = work.filter((a) => a.attempts.length > 0).length;
-    const materialsDone = course.materials.filter((m) => m.progress[0]?.completedAt).length;
+    const progress = progressOf(enrollment);
+    const materialsDone = course.materials.filter((m) => progress[m.id]?.completedAt).length;
     const total = work.length + course.materials.length;
     return {
       courseId: course.id, title: course.title, subject: course.subject,
-      topics: topicMastery(course.topics, work.flatMap((a) => a.attempts)),
+      topics: topicMastery(course.topics, work.flatMap((a) => a.attempts.map((attempt) => ({ ...attempt, answers: withQuestions(attempt, a) })))),
       results,
       average: results.length ? round1(mean(results.map((r) => r.score))) : null,
       trend: trendOf(results.map((r) => r.score)),
@@ -142,8 +142,12 @@ export function topicMastery(courseTopics: string[], attempts: AnsweredAttempt[]
 export async function updatePerformanceRecord(studentId: string, courseId: string): Promise<void> {
   const [history] = await getLearningHistory(studentId, courseId);
   if (!history) return;
-  const values = { average: history.average ?? 0, gradedCount: history.results.length };
-  await prisma.performanceRecord.upsert({
-    where: { studentId_courseId: { studentId, courseId } }, create: { studentId, courseId, ...values }, update: values,
-  });
+  await prisma.enrollment.updateMany({ where: { studentId, courseId }, data: { average: history.average ?? 0, gradedCount: history.results.length } });
+}
+
+/** Every marked answer to this work, with its question: what topic statistics are made of. */
+export async function markedAnswers(where: Prisma.AssignmentWhereInput) {
+  const work = await prisma.assignment.findMany({ where, orderBy: { createdAt: 'asc' }, select: { questions: true, attempts: { select: { answers: true } } } });
+  return work.flatMap((assignment) => assignment.attempts.flatMap((attempt) => withQuestions(attempt, assignment)))
+    .flatMap(({ marksAwarded, question }) => (marksAwarded === null ? [] : [{ marksAwarded, question }]));
 }

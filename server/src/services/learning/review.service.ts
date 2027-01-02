@@ -16,31 +16,34 @@ export async function teacherDashboard(teacherId: string) {
   const [courses, students, toMark, recommendations, alerts, recent, records, drafts] = await Promise.all([
     prisma.course.findMany({
       where: { teacherId, active: true }, orderBy: [{ form: 'asc' }, { title: 'asc' }],
-      select: { id: true, title: true, form: true, subject: true, _count: { select: { enrollments: true } }, performanceRecords: { where: { gradedCount: { gt: 0 } }, select: { average: true, riskLevel: true } } },
+      select: { id: true, title: true, form: true, subject: true, enrollments: { select: { average: true, gradedCount: true, riskLevel: true } } },
     }),
     prisma.enrollment.findMany({ where: mine, distinct: ['studentId'], select: { studentId: true } }),
     prisma.quizAttempt.count({ where: { status: 'SUBMITTED', assignment: mine } }),
     prisma.recommendation.count({ where: { ...mine, status: 'PENDING_REVIEW' } }),
     prisma.alert.count({ where: { ...mine, status: 'PENDING' } }),
     prisma.quizAttempt.findMany({
-      where: { assignment: mine }, orderBy: { submittedAt: 'desc' }, take: 8,
-      select: { id: true, status: true, score: true, submittedAt: true, assignment: { select: { id: true, title: true } }, student: { select: { user: { select: { fullName: true } } } } },
+      where: { assignment: mine }, orderBy: [{ submittedAt: 'desc' }, { student: { fullName: 'asc' } }], take: 8,
+      select: { id: true, status: true, score: true, submittedAt: true, assignment: { select: { id: true, title: true } }, student: { select: { fullName: true } } },
     }),
-    prisma.performanceRecord.findMany({
-      where: { ...mine, riskLevel: { in: ['HIGH', 'MEDIUM'] } }, orderBy: { riskScore: 'desc' }, take: 6,
-      select: { average: true, gradedCount: true, riskLevel: true, riskScore: true, courseId: true, course: { select: { title: true } }, student: { select: { userId: true, user: { select: { fullName: true } } } } },
+    prisma.enrollment.findMany({
+      where: { ...mine, riskLevel: { in: ['HIGH', 'MEDIUM'] } }, orderBy: [{ riskScore: 'desc' }, { student: { fullName: 'asc' } }], take: 6,
+      select: { average: true, gradedCount: true, riskLevel: true, riskScore: true, courseId: true, course: { select: { title: true } }, student: { select: { id: true, fullName: true } } },
     }),
     prisma.assignment.count({ where: { ...mine, published: false } }),
   ]);
   return {
     stats: { courses: courses.length, students: students.length, toMark, pendingRecommendations: recommendations, pendingAlerts: alerts, drafts },
-    courses: courses.map(({ performanceRecords, _count, ...course }) => ({
-      ...course, students: _count.enrollments,
-      average: performanceRecords.length ? Math.round(performanceRecords.reduce((sum, r) => sum + r.average, 0) / performanceRecords.length) : null,
-      atRisk: performanceRecords.filter((r) => r.riskLevel === 'HIGH').length,
-    })),
-    recent: recent.map(({ student, ...attempt }) => ({ ...attempt, student: student.user.fullName })),
+    courses: courses.map(({ enrollments, ...course }) => {
+      const graded = enrollments.filter((e) => e.gradedCount > 0);
+      return {
+        ...course, students: enrollments.length,
+        average: graded.length ? Math.round(graded.reduce((sum, e) => sum + e.average, 0) / graded.length) : null,
+        atRisk: graded.filter((e) => e.riskLevel === 'HIGH').length,
+      };
+    }),
+    recent: recent.map(({ student, ...attempt }) => ({ ...attempt, student: student.fullName })),
     needsAttention: records.map(({ student, course, gradedCount, average, ...record }) => ({
-      ...record, average: gradedCount ? average : null, course: course.title, studentId: student.userId, student: student.user.fullName })),
+      ...record, average: gradedCount ? average : null, course: course.title, studentId: student.id, student: student.fullName })),
   };
 }

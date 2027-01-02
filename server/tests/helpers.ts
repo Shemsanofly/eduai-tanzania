@@ -3,6 +3,7 @@ import request, { type Test } from 'supertest';
 import { createApp } from '../src/app.js';
 import type { Language } from '../src/generated/prisma/client.js';
 import { prisma } from '../src/persistence/prisma.js';
+import { json, newQuestions } from '../src/persistence/stored-lists.js';
 import { randomCode } from '../src/utils/codes.js';
 import { signAccessToken } from '../src/utils/tokens.js';
 import { addDays } from '../src/utils/numbers.js';
@@ -32,23 +33,20 @@ export const createSchool = () =>
   prisma.school.create({ data: { name: `School ${unique()}`, region: 'Dodoma', code: randomCode(8), joinCode: randomCode(8) } });
 
 export const createTeacher = (schoolId: string) =>
-  prisma.user.create({ data: { ...account('TEACHER', schoolId), role: 'TEACHER', teacher: { create: { subjects: ['Mathematics'] } } } });
+  prisma.user.create({ data: { ...account('TEACHER', schoolId), role: 'TEACHER', subjects: ['Mathematics'] } });
 
-export const createStudent = (schoolId: string, form = 2, language: Language = 'EN') =>
-  prisma.user.create({
-    data: {
-      ...account('STUDENT', schoolId, language), role: 'STUDENT',
-      student: { create: { schoolId, form, regNo: `S.${randomCode(8)}`, linkCode: randomCode(8) } },
-    },
-    include: { student: true },
-  });
+export async function createStudent(schoolId: string, form = 2, language: Language = 'EN') {
+  const codes = { regNo: `S.${randomCode(8)}`, linkCode: randomCode(8) };
+  const user = await prisma.user.create({ data: { ...account('STUDENT', schoolId, language), role: 'STUDENT', form, ...codes } });
+  return { ...user, ...codes };
+}
 
 export const createParent = () =>
-  prisma.user.create({ data: { ...account('PARENT', null), role: 'PARENT', parent: { create: {} } } });
+  prisma.user.create({ data: { ...account('PARENT', null), role: 'PARENT' } });
 
 export const createAdmin = (schoolId: string, platformOperator = false) =>
   prisma.user.create({
-    data: { ...account('SCHOOL_ADMIN', schoolId), role: 'SCHOOL_ADMIN', schoolAdmin: { create: { position: 'Headteacher', platformOperator } } },
+    data: { ...account('SCHOOL_ADMIN', schoolId), role: 'SCHOOL_ADMIN', position: 'Headteacher', platformOperator },
   });
 
 export const createCourse = (schoolId: string, teacherId: string, extra: object = {}) =>
@@ -57,34 +55,25 @@ export const createCourse = (schoolId: string, teacherId: string, extra: object 
 export const enrol = (studentId: string, courseId: string) => prisma.enrollment.create({ data: { studentId, courseId } });
 export const link = (parentId: string, studentId: string) => prisma.parentStudentLink.create({ data: { parentId, studentId } });
 
-export async function activatePremium(schoolId: string, expiry = addDays(new Date(), 30)) {
-  const plan = await createPlan();
-  return prisma.subscription.create({ data: { schoolId, planId: plan.id, status: 'ACTIVE', startsAt: new Date(), expiry } });
-}
-
-export const createPlan = (priceTzs = 150_000, durationDays = 30) =>
-  prisma.subscriptionPlan.create({
-    data: { code: `PLAN-${unique()}`, nameEn: 'Monthly', nameSw: 'Kila mwezi', descriptionEn: 'x', descriptionSw: 'x', priceTzs, durationDays },
-  });
+export const activatePremium = (schoolId: string, expiry = addDays(new Date(), 30)) =>
+  prisma.subscription.create({ data: { schoolId, planCode: 'MONTHLY', status: 'ACTIVE', startsAt: new Date(), expiry } });
 
 /** A published quiz: two algebra questions (index 1 and 0 are right) and two geometry questions (25 and true). */
 export async function createQuiz(courseId: string, extra: object = {}) {
-  return prisma.assignment.create({
+  const questions = newQuestions([
+    { type: 'MULTIPLE_CHOICE', text: 'Solve 2x = 6', options: ['2', '3', '6'], answerKey: '1', topic: 'Algebra' },
+    { type: 'MULTIPLE_CHOICE', text: 'Solve x + 1 = 5', options: ['4', '5', '6'], answerKey: '0', topic: 'Algebra' },
+    { type: 'NUMERIC', text: '5 squared', answerKey: '25', topic: 'Geometry' },
+    { type: 'TRUE_FALSE', text: 'A square has four equal sides', answerKey: 'true', topic: 'Geometry' },
+  ]);
+  const quiz = await prisma.assignment.create({
     data: {
       courseId, type: 'QUIZ', title: `Quiz ${unique()}`, topic: 'Algebra', maxAttempts: 2, approvedAt: new Date(), published: true,
       publishedAt: new Date(), dueDate: addDays(new Date(), 7),
-      questions: {
-        create: [
-          { position: 1, type: 'MULTIPLE_CHOICE', text: 'Solve 2x = 6', options: ['2', '3', '6'], answerKey: '1', topic: 'Algebra' },
-          { position: 2, type: 'MULTIPLE_CHOICE', text: 'Solve x + 1 = 5', options: ['4', '5', '6'], answerKey: '0', topic: 'Algebra' },
-          { position: 3, type: 'NUMERIC', text: '5 squared', answerKey: '25', topic: 'Geometry' },
-          { position: 4, type: 'TRUE_FALSE', text: 'A square has four equal sides', answerKey: 'true', topic: 'Geometry' },
-        ],
-      },
-      ...extra,
+      questions: json(questions), ...extra,
     },
-    include: { questions: { orderBy: { position: 'asc' } } },
   });
+  return { ...quiz, questions };
 }
 
 export const RIGHT = ['1', '0', '25', 'true'];

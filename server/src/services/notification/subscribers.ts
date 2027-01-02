@@ -4,7 +4,7 @@ import { sendPush } from './notification.service.js';
 import { templates } from './templates.js';
 
 const studentAndCourse = {
-  student: { select: { user: { select: { fullName: true } } } },
+  student: { select: { fullName: true } },
   course: { select: { title: true, teacherId: true } },
 } as const;
 
@@ -12,7 +12,7 @@ const studentAndCourse = {
 export function registerNotificationSubscribers(): void {
   subscribe('recommendation.reviewRequested', async ({ recommendationId }) => {
     const { student, course } = await prisma.recommendation.findUniqueOrThrow({ where: { id: recommendationId }, include: studentAndCourse });
-    await sendPush({ userIds: [course.teacherId], type: 'RECOMMENDATION_REVIEW', link: '/app/reviews', content: templates.recommendationReview(student.user.fullName, course.title) });
+    await sendPush({ userIds: [course.teacherId], type: 'RECOMMENDATION_REVIEW', link: '/app/reviews', content: templates.recommendationReview(student.fullName, course.title) });
   });
 
   subscribe('recommendation.published', async ({ recommendationId }) => {
@@ -22,13 +22,13 @@ export function registerNotificationSubscribers(): void {
 
   subscribe('alert.reviewRequested', async ({ alertId }) => {
     const { student, course } = await prisma.alert.findUniqueOrThrow({ where: { id: alertId }, include: studentAndCourse });
-    await sendPush({ userIds: [course.teacherId], type: 'ALERT_REVIEW', link: '/app/reviews?tab=alerts', content: templates.alertReview(student.user.fullName, course.title) });
+    await sendPush({ userIds: [course.teacherId], type: 'ALERT_REVIEW', link: '/app/reviews?tab=alerts', content: templates.alertReview(student.fullName, course.title) });
   });
 
-  const attemptDetails = { student: { select: { user: { select: { fullName: true } } } }, assignment: { include: { course: { select: { teacherId: true } } } } } as const;
+  const attemptDetails = { student: { select: { fullName: true } }, assignment: { include: { course: { select: { teacherId: true } } } } } as const;
   subscribe('attempt.awaitingMarking', async ({ attemptId }) => {
     const { student, assignment } = await prisma.quizAttempt.findUniqueOrThrow({ where: { id: attemptId }, include: attemptDetails });
-    await sendPush({ userIds: [assignment.course.teacherId], type: 'WORK_TO_MARK', link: `/app/assignments/${assignment.id}`, content: templates.awaitingMarking(student.user.fullName, assignment.title) });
+    await sendPush({ userIds: [assignment.course.teacherId], type: 'WORK_TO_MARK', link: `/app/assignments/${assignment.id}`, content: templates.awaitingMarking(student.fullName, assignment.title) });
   });
   subscribe('attempt.marked', async ({ attemptId }) => {
     const attempt = await prisma.quizAttempt.findUniqueOrThrow({ where: { id: attemptId }, include: attemptDetails });
