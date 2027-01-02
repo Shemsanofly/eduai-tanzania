@@ -55,8 +55,10 @@ test('a wrong password is refused, and private pages ask for sign-in first', asy
   await page.goto('/app');
   await page.getByRole('button', { name: /Asha Juma/ }).click();
   await page.getByRole('menuitem', { name: 'Sign out' }).click();
+  // At once, as somebody in a hurry does: the sign-out must not depend on the page staying open.
   await page.goto('/app');
   await expect(page).toHaveURL(/\/login$/);
+  expect((await page.request.post('/api/auth/refresh')).status()).toBe(401);
 });
 
 test('the next person at the same computer starts on their own dashboard, and the tab is named after the page', async ({ page }) => {
