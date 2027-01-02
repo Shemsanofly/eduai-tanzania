@@ -1,7 +1,9 @@
 import type { AlertType, Prisma } from '../../generated/prisma/client.js';
 import { isPremiumActive } from '../../persistence/access.repository.js';
+import { forStudents } from '../../persistence/material.repository.js';
 import { getLearningHistory, type CourseHistory } from '../../persistence/performance.repository.js';
 import { isUniqueViolation, prisma } from '../../persistence/prisma.js';
+import { progressOf } from '../../persistence/stored-lists.js';
 import { publish } from '../../utils/events.js';
 import { DAY_MS } from '../../utils/numbers.js';
 import { buildPathway } from './pathway.js';
@@ -16,20 +18,22 @@ const DECLINE_POINTS = 15;
 export async function analysePerformance(studentId: string, courseId: string): Promise<void> {
   const [history] = await getLearningHistory(studentId, courseId);
   if (!history?.results.length) return;
-  const student = await prisma.student.findUniqueOrThrow({ where: { userId: studentId }, include: { user: { select: { fullName: true, language: true } } } });
+  const student = await prisma.user.findUniqueOrThrow({ where: { id: studentId }, select: { id: true, fullName: true, language: true, schoolId: true, form: true, interests: true } });
   const risk = await assess(studentId, history);
 
-  const [materials, work, interest] = await Promise.all([
-    prisma.material.findMany({ where: { courseId }, orderBy: { createdAt: 'asc' }, include: { progress: { where: { studentId } } } }),
+  const [enrollment, materials, work, interest] = await Promise.all([
+    prisma.enrollment.findUniqueOrThrow({ where: { studentId_courseId: { studentId, courseId } }, select: { materialProgress: true } }),
+    prisma.material.findMany({ where: { courseId, ...forStudents }, orderBy: { createdAt: 'asc' }, select: { id: true, topic: true, title: true } }),
     prisma.assignment.findMany({
       where: { courseId, published: true, dueDate: { gt: new Date() } }, orderBy: { dueDate: 'asc' },
       include: { _count: { select: { attempts: { where: { studentId } } } } },
     }),
     matchingInterest(student),
   ]);
+  const progress = progressOf(enrollment);
   const pathway = buildPathway({
-    history, language: student.user.language, firstName: student.user.fullName.split(' ')[0]!,
-    materials: materials.map((m) => ({ id: m.id, topic: m.topic, title: m.title, done: !!m.progress[0]?.completedAt })),
+    history, language: student.language, firstName: student.fullName.split(' ')[0]!,
+    materials: materials.map((m) => ({ ...m, done: !!progress[m.id]?.completedAt })),
     openWork: work.filter((w) => w._count.attempts < w.maxAttempts),
     interest,
   });
@@ -39,15 +43,15 @@ export async function analysePerformance(studentId: string, courseId: string): P
     average: history.average, trend: history.trend, progress: history.progress, missed: history.missed.map((m) => m.title),
     topics: history.topics, risk: risk && { level: risk.level, score: risk.score, factors: risk.factors },
   } as unknown as Prisma.InputJsonValue;
-  const { id, isNew } = await saveRecommendation({ ...pathway, studentId, courseId, schoolId: student.schoolId, language: student.user.language, evidence });
+  const { id, isNew } = await saveRecommendation({ ...pathway, studentId, courseId, schoolId: student.schoolId!, language: student.language, evidence });
   if (isNew) await publish('recommendation.reviewRequested', { recommendationId: id });
 }
 
 /** Question 8: recommend content "based on performance and interests". Suggests a course the student could still join. */
-async function matchingInterest(student: { userId: string; schoolId: string; form: number; interests: string[] }) {
+async function matchingInterest(student: { id: string; schoolId: string | null; form: number | null; interests: string[] }) {
   if (!student.interests.length) return null;
   const course = await prisma.course.findFirst({
-    where: { schoolId: student.schoolId, active: true, form: { lte: student.form }, subject: { in: student.interests, mode: 'insensitive' }, enrollments: { none: { studentId: student.userId } } },
+    where: { schoolId: student.schoolId!, active: true, form: { lte: student.form! }, subject: { in: student.interests, mode: 'insensitive' }, enrollments: { none: { studentId: student.id } } },
   });
   return course && { topic: course.title };
 }
@@ -59,10 +63,7 @@ async function assess(studentId: string, history: CourseHistory): Promise<RiskAs
     average: history.average ?? 0, gradedCount: history.results.length, riskLevel: risk.level, riskScore: risk.score,
     riskFactors: risk.factors as unknown as Prisma.InputJsonValue, modelVersion: MODEL_VERSION, assessedAt: new Date(),
   };
-  await prisma.performanceRecord.upsert({
-    where: { studentId_courseId: { studentId, courseId: history.courseId } },
-    create: { studentId, courseId: history.courseId, ...values }, update: values,
-  });
+  await prisma.enrollment.updateMany({ where: { studentId, courseId: history.courseId }, data: values });
   return risk;
 }
 
@@ -136,7 +137,7 @@ async function saveAlert(studentId: string, courseId: string, concern: Concern, 
 
 /** Checks every student in the given courses. */
 export async function scanCourses(courseIds: string[]): Promise<{ checked: number; created: number }> {
-  const enrollments = await prisma.enrollment.findMany({ where: { courseId: { in: courseIds }, student: { user: { status: 'ACTIVE' } } } });
+  const enrollments = await prisma.enrollment.findMany({ where: { courseId: { in: courseIds }, student: { status: 'ACTIVE' } } });
   let created = 0;
   for (const { studentId, courseId } of enrollments) created += await detectRisk(studentId, courseId);
   return { checked: enrollments.length, created };

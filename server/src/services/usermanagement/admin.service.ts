@@ -1,5 +1,7 @@
 import type { Prisma } from '../../generated/prisma/client.js';
 import { prisma } from '../../persistence/prisma.js';
+import { progressOf } from '../../persistence/stored-lists.js';
+import { roleDetails } from '../../persistence/user.repository.js';
 import { audit } from '../../utils/audit.js';
 import { randomCode } from '../../utils/codes.js';
 import { badRequest, conflict, forbidden, notFound } from '../../utils/errors.js';
@@ -13,7 +15,7 @@ const PAGE_SIZE = 25;
 
 /** Users of this school, plus parents linked to one of its students. */
 const inSchool = (schoolId: string): Prisma.UserWhereInput => ({
-  OR: [{ schoolId }, { role: 'PARENT', parent: { links: { some: { student: { schoolId } } } } }],
+  OR: [{ schoolId }, { role: 'PARENT', childLinks: { some: { student: { schoolId } } } }],
 });
 
 export async function listUsers(schoolId: string, filter: ListUsers) {
@@ -25,7 +27,7 @@ export async function listUsers(schoolId: string, filter: ListUsers) {
         ? { OR: [
             { fullName: { contains: filter.search, mode: 'insensitive' } },
             { email: { contains: filter.search, mode: 'insensitive' } },
-            { student: { regNo: { contains: filter.search, mode: 'insensitive' } } },
+            { regNo: { contains: filter.search, mode: 'insensitive' } },
           ] }
         : {},
     ],
@@ -39,13 +41,11 @@ export async function listUsers(schoolId: string, filter: ListUsers) {
       take: PAGE_SIZE,
       select: {
         id: true, fullName: true, email: true, phone: true, role: true, status: true, language: true, lastLoginAt: true, createdAt: true,
-        student: { select: { regNo: true, form: true, linkCode: true } },
-        teacher: { select: { subjects: true, _count: { select: { courses: true } } } },
-        schoolAdmin: { select: { position: true } },
+        regNo: true, form: true, linkCode: true, subjects: true, position: true, _count: { select: { courses: true } },
       },
     }),
   ]);
-  return { users, total, page: filter.page, pages: Math.max(1, Math.ceil(total / PAGE_SIZE)) };
+  return { users: users.map(roleDetails), total, page: filter.page, pages: Math.max(1, Math.ceil(total / PAGE_SIZE)) };
 }
 
 export async function createUser(adminId: string, schoolId: string, input: CreateUser) {
@@ -55,9 +55,9 @@ export async function createUser(adminId: string, schoolId: string, input: Creat
     prisma.user.create({
       data: {
         fullName: input.fullName, email: input.email, passwordHash, language: input.language, phone: input.phone, role: input.role, schoolId,
-        ...(input.role === 'STUDENT' ? { student: { create: { schoolId, regNo: input.regNo, form: input.form, linkCode: randomCode(8) } } } : {}),
-        ...(input.role === 'TEACHER' ? { teacher: { create: { subjects: input.subjects } } } : {}),
-        ...(input.role === 'SCHOOL_ADMIN' ? { schoolAdmin: { create: { position: input.position } } } : {}),
+        ...(input.role === 'STUDENT' ? { regNo: input.regNo, form: input.form, linkCode: randomCode(8) } : {}),
+        ...(input.role === 'TEACHER' ? { subjects: input.subjects } : {}),
+        ...(input.role === 'SCHOOL_ADMIN' ? { position: input.position } : {}),
       },
       select: { id: true, fullName: true, email: true, role: true },
     }));
@@ -67,29 +67,30 @@ export async function createUser(adminId: string, schoolId: string, input: Creat
 
 /** Only accounts that belong to the school. A linked parent belongs to no school, so an administrator cannot change them. */
 async function ownUser(adminId: string, schoolId: string, userId: string) {
-  const user = await prisma.user.findFirst({ where: { id: userId, schoolId }, include: { schoolAdmin: true } });
+  const user = await prisma.user.findFirst({ where: { id: userId, schoolId } });
   if (!user) throw notFound('The user');
   if (user.id === adminId) throw conflict('OWN_ACCOUNT', 'You cannot change your own access. Ask another administrator.');
-  if (user.role === 'SCHOOL_ADMIN' && user.schoolAdmin?.platformOperator && !(await isOperator(adminId))) {
+  if (user.platformOperator && !(await isOperator(adminId))) {
     throw forbidden('OPERATOR_ACCOUNT', 'Only EduAI platform staff can change this account.');
   }
   return user;
 }
-const isOperator = async (userId: string) => (await prisma.schoolAdmin.count({ where: { userId, platformOperator: true, user: { role: 'SCHOOL_ADMIN' } } })) > 0;
+const isOperator = async (userId: string) => (await prisma.user.count({ where: { id: userId, platformOperator: true } })) > 0;
 
 /** Corrects what was typed wrong at registration, or moves a student up a form. */
 export async function updateUser(adminId: string, schoolId: string, userId: string, { fullName, email, form, regNo }: UserChanges) {
-  const before = await prisma.user.findFirst({ where: { id: userId, schoolId }, include: { student: true } });
+  const before = await prisma.user.findFirst({ where: { id: userId, schoolId } });
   if (!before) throw notFound('The user');
   if (userId !== adminId) await ownUser(adminId, schoolId, userId);
-  if (!before.student && (form !== undefined || regNo !== undefined)) throw badRequest('VALIDATION_FAILED', 'Only students have a form and a registration number.');
+  const isStudent = before.role === 'STUDENT';
+  if (!isStudent && (form !== undefined || regNo !== undefined)) throw badRequest('VALIDATION_FAILED', 'Only students have a form and a registration number.');
   const user = await creatingAccount(() =>
     prisma.user.update({
-      where: { id: userId }, data: { fullName, email, ...(before.student ? { student: { update: { form, regNo } } } : {}) },
-      select: { id: true, fullName: true, email: true, student: { select: { form: true, regNo: true } } },
+      where: { id: userId }, data: { fullName, email, form, regNo }, select: { id: true, fullName: true, email: true, form: true, regNo: true },
     }));
-  await audit({ schoolId, actorId: adminId, action: 'USER_UPDATED', entityType: 'User', entityId: userId, detail: { from: { fullName: before.fullName, email: before.email, form: before.student?.form, regNo: before.student?.regNo } } });
-  return user;
+  await audit({ schoolId, actorId: adminId, action: 'USER_UPDATED', entityType: 'User', entityId: userId, detail: { from: { fullName: before.fullName, email: before.email, form: before.form, regNo: before.regNo } } });
+  const { form: newForm, regNo: newRegNo, ...account } = user;
+  return { ...account, student: isStudent ? { form: newForm, regNo: newRegNo } : null };
 }
 
 export async function setUserStatus(adminId: string, schoolId: string, userId: string, status: 'ACTIVE' | 'SUSPENDED') {
@@ -111,10 +112,7 @@ export async function setUserRole(adminId: string, schoolId: string, userId: str
   const user = await prisma.user.update({
     where: { id: userId },
     data: {
-      role,
-      ...(role === 'TEACHER'
-        ? { teacher: { connectOrCreate: { where: { userId }, create: {} } }, ...(before.schoolAdmin ? { schoolAdmin: { update: { platformOperator: false } } } : {}) }
-        : { schoolAdmin: { connectOrCreate: { where: { userId }, create: { position: 'Administrator' } } } }),
+      role, ...(role === 'TEACHER' ? { platformOperator: false } : { position: before.position ?? 'Administrator' }),
     },
     select: { id: true, fullName: true, role: true },
   });
@@ -164,7 +162,7 @@ export async function auditTrail(schoolId: string, page: number) {
   const [total, entries] = await Promise.all([
     prisma.auditLog.count({ where }),
     prisma.auditLog.findMany({
-      where, orderBy: { createdAt: 'desc' }, skip: (page - 1) * PAGE_SIZE, take: PAGE_SIZE,
+      where, orderBy: [{ createdAt: 'desc' }, { id: 'asc' }], skip: (page - 1) * PAGE_SIZE, take: PAGE_SIZE,
       select: { id: true, action: true, entityType: true, entityId: true, detail: true, createdAt: true, actor: { select: { fullName: true, role: true } } },
     }),
   ]);
@@ -179,16 +177,17 @@ const dayOf = (date: Date) => new Date(date.getTime() + TANZANIA_MS).toISOString
 export async function usageStatistics(schoolId: string, days = 14) {
   const midnight = new Date(`${dayOf(new Date())}T00:00:00Z`).getTime() - TANZANIA_MS;
   const since = new Date(midnight - (days - 1) * DAY_MS);
-  const [actions, attempts, tutor, materials] = await Promise.all([
+  const [actions, attempts, tutor, enrollments] = await Promise.all([
     prisma.auditLog.findMany({ where: { schoolId, actor: { schoolId }, createdAt: { gte: since } }, select: { createdAt: true, actorId: true } }),
     prisma.quizAttempt.findMany({ where: { student: { schoolId }, submittedAt: { gte: since } }, select: { submittedAt: true, studentId: true } }),
-    prisma.chatMessage.findMany({ where: { sender: 'STUDENT', conversation: { student: { schoolId } }, createdAt: { gte: since } }, select: { createdAt: true, conversation: { select: { studentId: true } } } }),
-    prisma.materialProgress.findMany({ where: { student: { schoolId }, openedAt: { gte: since } }, select: { openedAt: true, studentId: true } }),
+    prisma.message.findMany({ where: { kind: 'TUTOR', senderId: { not: null }, student: { schoolId }, createdAt: { gte: since } }, select: { createdAt: true, studentId: true } }),
+    prisma.enrollment.findMany({ where: { student: { schoolId } }, select: { studentId: true, materialProgress: true } }),
   ]);
+  const materials = enrollments.flatMap((e) => Object.values(progressOf(e)).map(({ openedAt }) => ({ openedAt: new Date(openedAt), studentId: e.studentId }))).filter((m) => m.openedAt >= since);
   // A session stays open for days, so signing in alone would miss most of the people who used the platform.
   const seen = [
     ...actions.map((a) => ({ at: a.createdAt, who: a.actorId })), ...attempts.map((a) => ({ at: a.submittedAt, who: a.studentId })),
-    ...tutor.map((m) => ({ at: m.createdAt, who: m.conversation.studentId })), ...materials.map((m) => ({ at: m.openedAt, who: m.studentId })),
+    ...tutor.map((m) => ({ at: m.createdAt, who: m.studentId })), ...materials.map((m) => ({ at: m.openedAt, who: m.studentId })),
   ].map(({ at, who }) => ({ day: dayOf(at), who }));
   const count = (dates: Date[], day: string) => dates.filter((date) => dayOf(date) === day).length;
   return Array.from({ length: days }, (_, index) => {
@@ -214,14 +213,14 @@ export async function listSchools(search = '') {
     orderBy: { name: 'asc' },
     take: 100,
     include: {
-      _count: { select: { students: true, courses: true } },
+      _count: { select: { courses: true, users: { where: { role: 'STUDENT' } } } },
       users: { where: { role: 'TEACHER', status: 'ACTIVE' }, select: { id: true } },
       subscriptions: { where: { status: 'ACTIVE', expiry: { gt: new Date() } }, select: { expiry: true } },
     },
   });
   return schools.map((school) => ({
     id: school.id, name: school.name, region: school.region, district: school.district, code: school.code, status: school.status, createdAt: school.createdAt,
-    students: school._count.students, courses: school._count.courses, teachers: school.users.length,
+    students: school._count.users, courses: school._count.courses, teachers: school.users.length,
     premium: school.subscriptions.length > 0, premiumUntil: school.subscriptions[0]?.expiry ?? null,
   }));
 }

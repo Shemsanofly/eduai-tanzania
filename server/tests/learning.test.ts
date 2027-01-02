@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { json, newQuestions } from '../src/persistence/stored-lists.js';
 import { addDays } from '../src/utils/numbers.js';
 import { answersFor, as, classroom, createQuiz, createStudent, prisma, RIGHT } from './helpers.js';
 
@@ -10,7 +11,7 @@ describe('taking a quiz', () => {
     expect(response.status).toBe(201);
     expect(response.body.attempt).toMatchObject({ status: 'GRADED', score: 75, marksAwarded: 3, marksTotal: 4 });
     expect(response.body.attempt.answers.map((a: { correct: boolean }) => a.correct)).toEqual([true, false, true, true]);
-    const record = await prisma.performanceRecord.findUniqueOrThrow({ where: { studentId_courseId: { studentId: student.id, courseId: course.id } } });
+    const record = await prisma.enrollment.findUniqueOrThrow({ where: { studentId_courseId: { studentId: student.id, courseId: course.id } } });
     expect(record.average).toBe(75);
     expect(record.riskLevel).not.toBe('NOT_ASSESSED');
   });
@@ -45,13 +46,11 @@ describe('taking a quiz', () => {
 
   it('sends written answers to the teacher, who marks them and tells the student', async () => {
     const { student, teacher, otherTeacher, course } = await classroom();
-    const work = await createQuiz(course.id, {
-      type: 'ASSIGNMENT', maxAttempts: 1,
-      questions: { create: [
-        { position: 1, type: 'TRUE_FALSE', text: '2 is prime', answerKey: 'true', topic: 'Algebra', marks: 1 },
-        { position: 2, type: 'WRITTEN', text: 'Explain why.', topic: 'Algebra', marks: 4 },
-      ] },
-    });
+    const questions = newQuestions([
+      { type: 'TRUE_FALSE', text: '2 is prime', answerKey: 'true', topic: 'Algebra' },
+      { type: 'WRITTEN', text: 'Explain why.', topic: 'Algebra', marks: 4 },
+    ]);
+    const work = { ...(await createQuiz(course.id, { type: 'ASSIGNMENT', maxAttempts: 1, questions: json(questions) })), questions };
     const sent = await as(student).post(`/assignments/${work.id}/attempts`, answersFor(work, ['true', 'It has two factors.']));
     expect(sent.body.attempt).toMatchObject({ status: 'SUBMITTED', score: null });
     const written = sent.body.attempt.answers[1].id;

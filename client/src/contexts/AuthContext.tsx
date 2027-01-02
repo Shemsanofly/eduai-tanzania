@@ -70,7 +70,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser(session.user);
     },
     signOut: async () => {
-      await api.post('/auth/logout').catch(() => undefined);
+      // People reload or close the page right after this click. So the hint goes first, and `keepalive` lets the request finish without the page.
+      hint.set(false);
+      await fetch('/api/auth/logout', { method: 'POST', credentials: 'include', keepalive: true }).catch(() => undefined);
       drafts.clear();
       clear();
     },

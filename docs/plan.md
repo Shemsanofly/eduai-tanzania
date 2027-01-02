@@ -9,7 +9,7 @@ No feature without a backend check. No hardcoded statistics. Simulations are lab
 
 | Stage | Deliverable | Proof |
 |---|---|---|
-| 1 | Schema, migration, database constraints | `relationships.test.ts` |
+| 1 | Schema, migration, database constraints | `relationships.test.ts`, `storage.test.ts` |
 | 2 | Users: register, login, refresh, profile, linking, admin management | `auth.test.ts`, `admin.test.ts` |
 | 3 | Courses: courses, materials, uploads, assignments, AI drafts, lesson plans | `course.test.ts`, `uploads.test.ts` |
 | 4 | Learning: enrolment, attempts, grading, recommendations, tutor | `learning.test.ts`, `recommendation.test.ts`, `tutor.test.ts` |

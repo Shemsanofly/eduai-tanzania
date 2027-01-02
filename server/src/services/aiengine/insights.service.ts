@@ -1,4 +1,5 @@
 import type { Language } from '../../generated/prisma/client.js';
+import { markedAnswers } from '../../persistence/performance.repository.js';
 import { prisma } from '../../persistence/prisma.js';
 import { mean, round1 } from '../../utils/numbers.js';
 import { WEAK_BELOW } from './pathway.js';
@@ -11,11 +12,8 @@ import { MODEL_VERSION } from './risk.js';
 export async function generateInsights(scope: { courseId: string } | { schoolId: string }, language: Language) {
   const where = 'courseId' in scope ? { courseId: scope.courseId } : { course: { schoolId: scope.schoolId } };
   const [records, answers] = await Promise.all([
-    prisma.performanceRecord.findMany({ where: { ...where, gradedCount: { gt: 0 } }, include: { course: { select: { id: true, title: true } } } }),
-    prisma.attemptAnswer.findMany({
-      where: { marksAwarded: { not: null }, attempt: { assignment: 'courseId' in scope ? { courseId: scope.courseId } : { course: { schoolId: scope.schoolId } } } },
-      select: { marksAwarded: true, question: { select: { topic: true, marks: true } } },
-    }),
+    prisma.enrollment.findMany({ where: { ...where, gradedCount: { gt: 0 } }, include: { course: { select: { id: true, title: true } } } }),
+    markedAnswers(where),
   ]);
   const sw = language === 'SW';
   const insights: { tone: 'good' | 'attention' | 'neutral'; text: string }[] = [];
@@ -34,7 +32,7 @@ export async function generateInsights(scope: { courseId: string } | { schoolId:
   const topics = new Map<string, { earned: number; possible: number }>();
   for (const { marksAwarded, question } of answers) {
     const entry = topics.get(question.topic) ?? { earned: 0, possible: 0 };
-    topics.set(question.topic, { earned: entry.earned + marksAwarded!, possible: entry.possible + question.marks });
+    topics.set(question.topic, { earned: entry.earned + marksAwarded, possible: entry.possible + question.marks });
   }
   const ranked = [...topics].map(([topic, t]) => ({ topic, mastery: Math.round((t.earned / t.possible) * 100) })).sort((a, b) => a.mastery - b.mastery);
   const [weakest] = ranked;

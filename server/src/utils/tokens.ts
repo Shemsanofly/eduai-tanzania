@@ -19,5 +19,7 @@ export function verifyAccessToken(token: string): string {
   throw unauthorized('SESSION_EXPIRED', 'Your session has ended. Sign in again.');
 }
 
-export const newRefreshToken = (): string => randomBytes(48).toString('base64url');
+/** Names its session, so a token that was used before can be told from one that never existed. */
+export const newRefreshToken = (familyId: string): string => `${familyId}.${randomBytes(48).toString('base64url')}`;
+export const familyOf = (refreshToken: string): string => refreshToken.split('.', 1)[0]!;
 export const hashToken = (token: string): string => createHash('sha256').update(token).digest('hex');

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { recommendationTransitions } from '../src/services/learning/recommendation.machine.js';
 import { expireRecommendations } from '../src/services/learning/recommendation.service.js';
+import { activitiesOf } from '../src/persistence/stored-lists.js';
 import { nextState } from '../src/utils/state-machine.js';
 import { answersFor, as, classroom, createQuiz, prisma } from './helpers.js';
 
@@ -10,7 +11,7 @@ async function withPending(options = {}) {
   const material = await prisma.material.create({ data: { courseId: room.course.id, type: 'NOTE', title: 'Shapes', topic: 'Geometry', body: 'x' } });
   const quiz = await createQuiz(room.course.id);
   const attempt = await as(room.student).post(`/assignments/${quiz.id}/attempts`, answersFor(quiz, ['1', '0', '9', 'false']));
-  const recommendation = await prisma.recommendation.findFirst({ where: { studentId: room.student.id }, include: { activities: true } });
+  const recommendation = await prisma.recommendation.findFirst({ where: { studentId: room.student.id } });
   return { ...room, quiz, material, attempt, recommendation: recommendation! };
 }
 /** Reviews the plan as the teacher last saw it, which is what the web app sends. */
@@ -25,8 +26,8 @@ describe('AI recommendation workflow', () => {
     const { student, teacher, recommendation, attempt, material } = await withPending();
     expect(attempt.body.recommendation).toEqual({ status: 'PENDING_REVIEW' });
     expect(recommendation).toMatchObject({ status: 'PENDING_REVIEW', weakTopics: ['Geometry'] });
-    expect(recommendation.activities.map((a) => a.kind)).toEqual(expect.arrayContaining(['REVISIT_TOPIC', 'READ_MATERIAL', 'PRACTICE_QUESTIONS']));
-    expect(recommendation.activities.find((a) => a.kind === 'READ_MATERIAL')!.materialId).toBe(material.id);
+    expect(activitiesOf(recommendation).map((a) => a.kind)).toEqual(expect.arrayContaining(['REVISIT_TOPIC', 'READ_MATERIAL', 'PRACTICE_QUESTIONS']));
+    expect(activitiesOf(recommendation).find((a) => a.kind === 'READ_MATERIAL')!.materialId).toBe(material.id);
     expect(await mine(student)).toEqual([]);
     expect((await as(teacher).get('/reviews/recommendations')).body.recommendations[0]).toMatchObject({ id: recommendation.id, evidence: expect.any(Object) });
     expect((await as(teacher).get('/notifications')).body.notifications.map((n: { type: string }) => n.type)).toContain('RECOMMENDATION_REVIEW');
@@ -49,7 +50,7 @@ describe('AI recommendation workflow', () => {
     const rejected = await review(teacher, recommendation.id, { decision: 'REJECTED', reason: 'We cover this next week.' });
     expect(rejected.body.recommendation).toMatchObject({ status: 'REJECTED', reason: 'We cover this next week.' });
     expect(await mine(student)).toEqual([]);
-    expect(await prisma.teacherReview.count({ where: { recommendationId: recommendation.id, decision: 'REJECTED' } })).toBe(1);
+    expect(await prisma.recommendation.findUniqueOrThrow({ where: { id: recommendation.id } })).toMatchObject({ decision: 'REJECTED', reviewedById: teacher.id, reviewedAt: expect.any(Date) });
   });
 
   it('cannot be reviewed or read by a teacher of another course', async () => {
@@ -69,7 +70,7 @@ describe('AI recommendation workflow', () => {
     const { student, teacher, recommendation } = await withPending();
     await review(teacher, recommendation.id, { decision: 'APPROVED' });
     let last;
-    for (const activity of recommendation.activities) {
+    for (const activity of activitiesOf(recommendation)) {
       expect((await mine(student))[0].status).toBe('PUBLISHED');
       last = await as(student).post(`/learning/recommendations/${recommendation.id}/activities/${activity.id}/complete`);
     }
@@ -115,7 +116,7 @@ describe('AI recommendation workflow', () => {
   it('is completed when the last activities are ticked at the same moment', async () => {
     const { student, teacher, recommendation } = await withPending();
     await review(teacher, recommendation.id, { decision: 'APPROVED' });
-    await Promise.all(recommendation.activities.map((a) => as(student).post(`/learning/recommendations/${recommendation.id}/activities/${a.id}/complete`)));
+    await Promise.all(activitiesOf(recommendation).map((a) => as(student).post(`/learning/recommendations/${recommendation.id}/activities/${a.id}/complete`)));
     expect((await mine(student))[0].status).toBe('COMPLETED');
   });
 
@@ -123,7 +124,7 @@ describe('AI recommendation workflow', () => {
     const { student, teacher, recommendation } = await withPending();
     await review(teacher, recommendation.id, { decision: 'APPROVED' });
     await prisma.recommendation.update({ where: { id: recommendation.id }, data: { expiresAt: new Date(Date.now() - 1000) } });
-    const late = await as(student).post(`/learning/recommendations/${recommendation.id}/activities/${recommendation.activities[0]!.id}/complete`);
+    const late = await as(student).post(`/learning/recommendations/${recommendation.id}/activities/${activitiesOf(recommendation)[0]!.id}/complete`);
     expect(late.status).toBe(409);
   });
 });

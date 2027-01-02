@@ -1,4 +1,4 @@
-import type { QuestionType } from '../../generated/prisma/client.js';
+import type { QuestionType } from '../../persistence/stored-lists.js';
 
 const plain = (value: string) => value.trim().toLowerCase().replace(/\s+/g, ' ').replace(/[.!?]+$/, '');
 

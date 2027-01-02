@@ -2,7 +2,8 @@
 
 Source: [`docs/uml/EduAI_UML_Diagrams.drawio`](uml/EduAI_UML_Diagrams.drawio), nine diagrams. Paths are inside `server/src`
 unless they start with `client/` or `prisma/`. Class names became modules of functions with the same operations, which is the
-usual style in Node.js. Stored classes are Prisma models with the same names.
+usual style in Node.js. Stored classes keep their names where they have a table of their own. The others share
+one of the 15 tables; the class table below says which, and `docs/design.md` says why.
 
 ## 1 and 2. Sequence and communication diagram
 
@@ -18,10 +19,10 @@ SubscriptionController are in `controllers/`, each with its service. AIEngine is
 |---|---|---|
 | 1 / 1.1 | login | `client/src/pages/auth.tsx`, `POST /api/auth/login` |
 | 2, 3 / 1.2, 1.3 | authenticate, findUser | `usermanagement/auth.service.ts` `authenticate` |
-| guard | valid and belongs to a school | `authenticate`; a student cannot exist without a school (`Student.schoolId` is required) |
+| guard | valid and belongs to a school | `authenticate`; a student cannot exist without a school (CHECK `User_school_required`) |
 | 4, 5 / 1.4, 1.5 | submitQuiz, submitAttempt | `client/src/pages/AssignmentPage.tsx`, `learning/attempt.service.ts` `submitAttempt` |
 | 6 / 1.6 | autoGrade | `learning/grading.ts` `checkAnswer` |
-| 7 / 1.7 | saveResult | `submitAttempt`, models `QuizAttempt` and `AttemptAnswer` |
+| 7 / 1.7 | saveResult | `submitAttempt`, model `QuizAttempt`, answers in its column `answers` |
 | 8 / 1.8 | analysePerformance | `aiengine/analysis.service.ts` `analysePerformance` |
 | 9 / 1.9 | getLearningHistory | `persistence/performance.repository.ts` `getLearningHistory` |
 | 10 / 1.10 | predictRisk, buildPathway | `aiengine/risk.ts` `predictRisk`, `aiengine/pathway.ts` `buildPathway` |
@@ -101,7 +102,7 @@ SubscriptionController are in `controllers/`, each with its service. AIEngine is
 | Approved [teacher assigned to course], Published (entry / notify student) | `reviewRecommendation` |
 | Completed [all activities done], entry / update profile | `completeActivity` |
 | Expired, after(30 days) | `expireRecommendations` in `jobs.ts` |
-| Rejected, entry / record reason | `reviewRecommendation`, column `reason` and model `TeacherReview` |
+| Rejected, entry / record reason | `reviewRecommendation`, columns `decision`, `reason`, `reviewedById` and `reviewedAt` |
 
 ## 5. Package overview
 
@@ -114,26 +115,26 @@ Each package is a folder in `services/`. `presentation` is `client/`, `routes/` 
 |---|---|---|
 | User | userId, fullName, email, passwordHash, language | model `User` (`id` is userId) |
 | login(), updateProfile() | | `auth.service.ts` `authenticate`, `profile.service.ts` `updateProfile` |
-| Student | regNo, form | model `Student`; submitAttempt() is `attempt.service.ts` |
-| Teacher | subjects | model `Teacher`; approve(r) is `reviewRecommendation` |
-| Parent | phone | `User.phone`; linkStudent(s) is `link.service.ts` `linkStudent`, viewReport(s) is `report.service.ts` |
-| SchoolAdmin | position | model `SchoolAdmin`; manageUsers() is `admin.service.ts` |
+| Student | regNo, form | model `User`, role `STUDENT`; submitAttempt() is `attempt.service.ts` |
+| Teacher | subjects | model `User`, role `TEACHER`; approve(r) is `reviewRecommendation` |
+| Parent | phone | model `User`, role `PARENT`; linkStudent(s) is `link.service.ts` `linkStudent`, viewReport(s) is `report.service.ts` |
+| SchoolAdmin | position | model `User`, role `SCHOOL_ADMIN`; manageUsers() is `admin.service.ts` |
 | School | schoolId, name, region | model `School`; enrol(s) is `registerStudent` or `createUser` |
 | Parent *..* Student | | model `ParentStudentLink` |
-| School 1..* Student | | `Student.schoolId`, required |
+| School 1..* Student | | `User.schoolId`, required for a student |
 | QuizAttempt | attemptId, score, submittedAt | model `QuizAttempt`; autoGrade() is in `submitAttempt` |
-| PerformanceRecord | average, riskLevel | model `PerformanceRecord`; update(score) is `updatePerformanceRecord` |
+| PerformanceRecord | average, riskLevel | model `Enrollment`, columns `average` and `riskLevel`; update(score) is `updatePerformanceRecord` |
 | AIEngine | modelVersion | `risk.ts` `MODEL_VERSION`, stored on every record |
-| Recommendation | status, content, reason | model `Recommendation` with `RecommendationActivity` for the pathway |
-| ChatTutor | language | `tutor.service.ts` `ask`, models `ChatConversation` and `ChatMessage` |
+| Recommendation | status, content, reason | model `Recommendation`, the pathway in its column `activities` |
+| ChatTutor | language | `tutor.service.ts` `ask`, model `Message` with kind `TUTOR` |
 | Course | courseId, title, teacherId | model `Course`; isAssignedTo(t) is `checkAssignment` |
 | Material | type, fileUrl | model `Material`; download() is `downloadMaterial` |
 | Assignment | title, dueDate, published | model `Assignment`; publish() is `publishAssignment` |
-| Question | text, answerKey, marks | model `Question`; check(answer) is `grading.ts` `checkAnswer` |
-| LessonPlan | topic, approved | model `LessonPlan`; approve() is `approveLessonPlan` |
+| Question | text, answerKey, marks | `Assignment.questions`, a list; check(answer) is `grading.ts` `checkAnswer` |
+| LessonPlan | topic, approved | model `Material` with type `LESSON_PLAN`, `approvedAt` is the approval; approve() is `approveLessonPlan` |
 | Alert | status, message | model `Alert`; approve() is `reviewAlert` |
 | NotificationService | | `sendSMS`, `sendPush`, model `Notification` |
-| Subscription | plan, status, expiry | model `Subscription`; activate() and expire() are in `subscription.service.ts` |
+| Subscription | plan, status, expiry | model `Subscription`, plans in `plans.ts`; activate() and expire() are in `subscription.service.ts` |
 | Payment | reference, amount, status | model `Payment`; verify() is the verification step in `subscription.service.ts` |
 
 ## Adjustments
@@ -145,5 +146,6 @@ Each package is a folder in `services/`. `presentation` is `client/`, `routes/` 
 | `PendingPayment` has no way out when the customer never answers. | After 15 minutes it counts as a callback that failed. | The administrator can retry or cancel, as drawn. |
 | `presentation` has no arrow to `notification`, but people need their notification history. | One arrow for reading the inbox. | Only services send notifications. |
 | `phone` belongs only to Parent, but administrators receive payment messages too. | `phone` is on `User`. | A parent still has a phone number. |
-| Question 8 lets administrators manage participating schools, which conflicts with school isolation. | A marker `platformOperator` on `SchoolAdmin`. | A school administrator still sees one school only. |
-| The diagrams do not show plans, enrolments, feedback, term reports or an audit log. | Extra models: `SubscriptionPlan`, `Enrollment`, `Feedback`, `AcademicReport`, `AuditLog` and others. | No class or relation of the diagrams was removed. |
+| Question 8 lets administrators manage participating schools, which conflicts with school isolation. | A marker `platformOperator` on the administrator's `User` row. | A school administrator still sees one school only. |
+| The diagrams do not show plans, enrolments, feedback, term reports or an audit log. | Extra models `Enrollment`, `Message` and `AuditLog`. Plans are in `plans.ts`, term reports on `User`. | No class or relation of the diagrams was removed. |
+| One table for every class would give 34 tables. | Classes that describe the same person, or that are never read without their owner, share a table. There are 15. | Every class keeps its attributes and operations, and the database still checks the relations. |

@@ -1,7 +1,9 @@
 import type { Prisma } from '../../generated/prisma/client.js';
 import { checkAssignment, isEnrolled } from '../../persistence/access.repository.js';
-import { getLearningHistory, topicKey } from '../../persistence/performance.repository.js';
+import { forStudents, lessonPlanColumns } from '../../persistence/material.repository.js';
+import { getLearningHistory, markedAnswers, topicKey } from '../../persistence/performance.repository.js';
 import { isUniqueViolation, prisma } from '../../persistence/prisma.js';
+import { progressOf, questionsOf } from '../../persistence/stored-lists.js';
 import type { AuthUser } from '../../persistence/user.repository.js';
 import { audit } from '../../utils/audit.js';
 import { badRequest, conflict, forbidden, notFound } from '../../utils/errors.js';
@@ -45,12 +47,12 @@ export async function readCourse(user: AuthUser, courseId: string) {
 
 const summary = {
   id: true, title: true, subject: true, form: true, description: true, topics: true, active: true, createdAt: true,
-  teacher: { select: { userId: true, user: { select: { fullName: true } } } },
-  _count: { select: { enrollments: true, materials: true, assignments: { where: { published: true } } } },
+  teacher: { select: { id: true, fullName: true } },
+  _count: { select: { enrollments: true, materials: { where: forStudents }, assignments: { where: { published: true } } } },
 } satisfies Prisma.CourseSelect;
 
-const present = ({ teacher, _count, ...course }: Prisma.CourseGetPayload<{ select: typeof summary }>) => ({
-  ...course, teacher: { id: teacher.userId, fullName: teacher.user.fullName }, students: _count.enrollments, materials: _count.materials, assignments: _count.assignments,
+const present = ({ _count, ...course }: Prisma.CourseGetPayload<{ select: typeof summary }>) => ({
+  ...course, students: _count.enrollments, materials: _count.materials, assignments: _count.assignments,
 });
 
 export async function listCourses(user: AuthUser) {
@@ -64,11 +66,11 @@ export async function listCourses(user: AuthUser) {
 
 /** Active courses of the student's school, at the student's form or below (for revision). */
 async function catalogue(user: AuthUser) {
-  const student = await prisma.student.findUniqueOrThrow({ where: { userId: user.id }, include: { enrollments: { select: { courseId: true } } } });
+  const student = await prisma.user.findUniqueOrThrow({ where: { id: user.id }, select: { form: true, enrollments: { select: { courseId: true } } } });
   const enrolled = new Set(student.enrollments.map((e) => e.courseId));
   const [courses, history] = await Promise.all([
     prisma.course.findMany({
-      where: { schoolId: student.schoolId, OR: [{ active: true, form: { lte: student.form } }, { id: { in: [...enrolled] } }] },
+      where: { schoolId: user.schoolId!, OR: [{ active: true, form: { lte: student.form! } }, { id: { in: [...enrolled] } }] },
       orderBy: [{ form: 'desc' }, { title: 'asc' }], select: summary,
     }),
     getLearningHistory(user.id),
@@ -114,7 +116,7 @@ export async function updateCourse(user: AuthUser, courseId: string, changes: Pr
 export async function deleteCourse(user: AuthUser, courseId: string): Promise<void> {
   const course = await manageCourse(user, courseId);
   const records = await Promise.all([
-    prisma.quizAttempt.count({ where: { assignment: { courseId } } }), prisma.feedback.count({ where: { courseId } }), prisma.alert.count({ where: { courseId, status: 'SENT' } }),
+    prisma.quizAttempt.count({ where: { assignment: { courseId } } }), prisma.message.count({ where: { courseId, kind: 'FEEDBACK' } }), prisma.alert.count({ where: { courseId, status: 'SENT' } }),
   ]);
   if (records.some(Boolean)) throw conflict('COURSE_HAS_RESULTS', 'This course holds student results, feedback or alerts. Close it instead of deleting it.');
   const files = await prisma.material.findMany({ where: { courseId, type: { in: ['DOCUMENT', 'VIDEO'] } }, select: { fileUrl: true } });
@@ -133,9 +135,9 @@ export async function reassignCourse(admin: AuthUser, courseId: string, teacherI
 
 export async function enrol(user: AuthUser, courseId: string): Promise<void> {
   const course = await inSchool(user, courseId);
-  const student = await prisma.student.findUniqueOrThrow({ where: { userId: user.id } });
+  const student = await prisma.user.findUniqueOrThrow({ where: { id: user.id }, select: { form: true } });
   if (!course.active) throw conflict('COURSE_CLOSED', 'This course is closed.');
-  if (course.form > student.form) throw forbidden('FORM_TOO_LOW', `This course is for Form ${course.form}.`);
+  if (course.form > student.form!) throw forbidden('FORM_TOO_LOW', `This course is for Form ${course.form}.`);
   await prisma.enrollment.upsert({ where: { studentId_courseId: { studentId: user.id, courseId } }, create: { studentId: user.id, courseId }, update: {} });
 }
 
@@ -146,7 +148,7 @@ export async function leaveCourse(user: AuthUser, courseId: string): Promise<voi
   // Without results there is nothing to keep, and the teacher must not be asked about someone who is gone.
   const theirs = { studentId: user.id, courseId };
   await prisma.$transaction([
-    prisma.enrollment.deleteMany({ where: theirs }), prisma.performanceRecord.deleteMany({ where: theirs }), prisma.alert.deleteMany({ where: { ...theirs, status: 'PENDING' } }),
+    prisma.enrollment.deleteMany({ where: theirs }), prisma.alert.deleteMany({ where: { ...theirs, status: 'PENDING' } }),
   ]);
 }
 
@@ -162,27 +164,30 @@ export async function courseDetail(user: AuthUser, courseId: string) {
   const isStudent = user.role === 'STUDENT';
   if (isStudent && !(await isEnrolled(user.id, courseId))) return preview(user, courseId);
   await readCourse(user, courseId);
-  const [course, materials, assignments] = await Promise.all([
+  const [course, materials, assignments, enrollment] = await Promise.all([
     prisma.course.findUniqueOrThrow({ where: { id: courseId }, select: summary }),
     prisma.material.findMany({
-      where: { courseId }, orderBy: { createdAt: 'asc' }, omit: { fileUrl: true },
-      include: { progress: { where: { studentId: isStudent ? user.id : '00000000-0000-0000-0000-000000000000' }, select: { completedAt: true } } },
+      where: { courseId, ...forStudents }, orderBy: { createdAt: 'asc' }, omit: { ...lessonPlanColumns, fileUrl: true },
     }),
     prisma.assignment.findMany({
       where: { courseId, ...(isStudent ? { published: true } : {}) }, orderBy: [{ published: 'asc' }, { dueDate: 'desc' }],
+      omit: { questions: false },
       include: {
-        _count: { select: { questions: true, attempts: true } },
+        _count: { select: { attempts: true } },
         attempts: { where: isStudent ? { studentId: user.id } : { status: 'SUBMITTED' }, orderBy: { submittedAt: 'desc' }, select: { id: true, status: true, score: true } },
       },
     }),
+    isStudent ? prisma.enrollment.findUnique({ where: { studentId_courseId: { studentId: user.id, courseId } }, select: { materialProgress: true } }) : null,
   ]);
+  const progress = enrollment ? progressOf(enrollment) : {};
   const [history] = isStudent ? await getLearningHistory(user.id, courseId) : [];
   return {
     ...present(course), ...(isStudent && { enrolled: true }),
     progress: history?.progress ?? null, average: history?.average ?? null, topicMastery: history?.topics ?? null,
-    materials: materials.map(({ progress, ...material }) => ({ ...material, completed: !!progress[0]?.completedAt })),
-    assignments: assignments.map(({ attempts, _count, ...assignment }) => ({
-      ...assignment, questionCount: _count.questions,
+    materials: materials.map((material) => ({ ...material, completed: !!progress[material.id]?.completedAt })),
+    // Only the number of questions: this list also goes to students who have not done the work yet.
+    assignments: assignments.map(({ attempts, _count, questions, ...assignment }) => ({
+      ...assignment, questionCount: questionsOf({ questions }).length,
       ...(isStudent
         ? { attemptsUsed: attempts.length, best: attempts.reduce<number | null>((top, a) => (a.score !== null && a.score > (top ?? -1) ? a.score : top), null), lastAttemptId: attempts[0]?.id ?? null, awaitingMarking: attempts.some((a) => a.status === 'SUBMITTED') }
         : { submissions: _count.attempts, toMark: attempts.length }),
@@ -194,15 +199,14 @@ export async function courseStudents(user: AuthUser, courseId: string) {
   await manageCourse(user, courseId);
   const enrollments = await prisma.enrollment.findMany({
     where: { courseId },
-    include: { student: { include: { user: { select: { fullName: true, status: true } }, performanceRecords: { where: { courseId } } } } },
+    select: { createdAt: true, riskLevel: true, student: { select: { id: true, fullName: true, regNo: true, form: true } } },
   });
-  const rows = await Promise.all(enrollments.map(async ({ student, createdAt }) => {
-    const [history] = await getLearningHistory(student.userId, courseId);
-    const record = student.performanceRecords[0];
+  const rows = await Promise.all(enrollments.map(async ({ student, createdAt, riskLevel }) => {
+    const [history] = await getLearningHistory(student.id, courseId);
     return {
-      id: student.userId, fullName: student.user.fullName, regNo: student.regNo, form: student.form, enrolledAt: createdAt,
+      ...student, enrolledAt: createdAt,
       average: history?.average ?? null, trend: history?.trend ?? null, progress: history?.progress ?? 0, missed: history?.missed.length ?? 0,
-      riskLevel: record?.riskLevel ?? 'NOT_ASSESSED',
+      riskLevel,
     };
   }));
   return rows.sort((a, b) => a.fullName.localeCompare(b.fullName));
@@ -217,9 +221,7 @@ export async function courseAnalytics(user: AuthUser, courseId: string) {
       where: { courseId, published: true }, orderBy: { publishedAt: 'asc' },
       select: { id: true, title: true, attempts: { where: { status: 'GRADED' }, select: { studentId: true, score: true } } },
     }),
-    prisma.attemptAnswer.findMany({
-      where: { marksAwarded: { not: null }, attempt: { assignment: { courseId } } }, select: { marksAwarded: true, question: { select: { topic: true, marks: true } } },
-    }),
+    markedAnswers({ courseId }),
   ]);
   const averages = students.flatMap((s) => (s.average === null ? [] : [s.average]));
   const topics = Map.groupBy(answers, (a) => topicKey(a.question.topic));
@@ -231,7 +233,7 @@ export async function courseAnalytics(user: AuthUser, courseId: string) {
       return { id: a.id, title: a.title, average: best.length ? round1(mean(best)) : null, submitted: best.length };
     }),
     topics: [...topics.values()].map((list) => ({
-      topic: list[0]!.question.topic.trim(), mastery: Math.round((list.reduce((sum, a) => sum + a.marksAwarded!, 0) / list.reduce((sum, a) => sum + a.question.marks, 0)) * 100), answers: list.length,
+      topic: list[0]!.question.topic.trim(), mastery: Math.round((list.reduce((sum, a) => sum + a.marksAwarded, 0) / list.reduce((sum, a) => sum + a.question.marks, 0)) * 100), answers: list.length,
     })).sort((a, b) => a.mastery - b.mastery),
   };
 }

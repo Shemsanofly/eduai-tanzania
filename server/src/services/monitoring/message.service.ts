@@ -1,4 +1,5 @@
-import type { Prisma } from '../../generated/prisma/client.js';
+import { randomUUID } from 'node:crypto';
+import type { Message, Prisma } from '../../generated/prisma/client.js';
 import { teachesStudent, verifyLink } from '../../persistence/access.repository.js';
 import { prisma } from '../../persistence/prisma.js';
 import type { AuthUser } from '../../persistence/user.repository.js';
@@ -15,61 +16,76 @@ async function assertPair(parentId: string, teacherId: string, studentId: string
     : forbidden('NOT_YOUR_STUDENT', 'This teacher does not teach this student, or the parent is not linked.');
 }
 
+interface Pair {
+  parentId: string;
+  teacherId: string;
+  studentId: string;
+}
+
 /** Sequence messages 42 to 45: sendMessage, saveMessage, notifyTeacher, newMessageAlert. Works in both directions. */
-export async function startThread(user: AuthUser, pair: { parentId: string; teacherId: string; studentId: string }, body: string) {
-  await assertPair(pair.parentId, pair.teacherId, pair.studentId, user.role === 'PARENT' ? 'PARENT' : 'TEACHER');
-  const thread = await prisma.messageThread.upsert({ where: { parentId_teacherId_studentId: pair }, create: pair, update: {} });
-  const message = await saveMessage(user, thread, body);
-  return { thread, message };
+export async function startThread(user: AuthUser, { parentId, teacherId, studentId }: Pair, body: string) {
+  await assertPair(parentId, teacherId, studentId, user.role === 'PARENT' ? 'PARENT' : 'TEACHER');
+  const pair = { parentId, teacherId, studentId };
+  const message = await prisma.$transaction(async (tx) => {
+    // Both sides may write first at the same moment. The second waits here, and then joins the conversation of the first.
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`thread:${parentId}:${teacherId}:${studentId}`}))`;
+    const earlier = await tx.message.findFirst({ where: { kind: 'PARENT_TEACHER', ...pair }, select: { conversationId: true } });
+    const id = randomUUID();
+    return tx.message.create({ data: { id, conversationId: earlier?.conversationId ?? id, kind: 'PARENT_TEACHER', ...pair, senderId: user.id, body } });
+  });
+  const thread = { id: message.conversationId, ...pair };
+  await notifyReceiver(user, thread);
+  return { thread, message: present(message) };
 }
 
 export async function reply(user: AuthUser, threadId: string, body: string) {
-  const thread = await ownThread(user, threadId);
+  const { parentId, teacherId, studentId } = await ownThread(user, threadId);
   // The right to write ends with the link or the course, even in an old conversation.
-  await assertPair(thread.parentId, thread.teacherId, thread.studentId, user.role === 'PARENT' ? 'PARENT' : 'TEACHER');
-  return saveMessage(user, thread, body);
+  await assertPair(parentId, teacherId, studentId, user.role === 'PARENT' ? 'PARENT' : 'TEACHER');
+  const pair = { parentId, teacherId, studentId };
+  const message = await prisma.message.create({ data: { conversationId: threadId, kind: 'PARENT_TEACHER', ...pair, senderId: user.id, body } });
+  await notifyReceiver(user, { id: threadId, ...pair });
+  return present(message);
 }
 
-async function saveMessage(user: AuthUser, thread: { id: string; parentId: string; teacherId: string; studentId: string }, body: string) {
-  const [message, student] = await prisma.$transaction([
-    prisma.message.create({ data: { threadId: thread.id, senderId: user.id, body } }),
-    prisma.user.findUniqueOrThrow({ where: { id: thread.studentId }, select: { fullName: true } }),
-    prisma.messageThread.update({ where: { id: thread.id }, data: { updatedAt: new Date() } }),
-  ]);
+const present = ({ id, conversationId, senderId, body, readAt, createdAt }: Message) => ({ id, threadId: conversationId, senderId, body, readAt, createdAt });
+
+async function notifyReceiver(user: AuthUser, thread: Pair & { id: string }): Promise<void> {
+  const student = await prisma.user.findUniqueOrThrow({ where: { id: thread.studentId }, select: { fullName: true } });
   const receiver = user.id === thread.parentId ? thread.teacherId : thread.parentId;
   await sendPush({ userIds: [receiver], type: 'NEW_MESSAGE', link: `/app/messages/${thread.id}`, content: templates.newMessage(user.fullName, student.fullName) });
-  return message;
 }
 
-const mine = (user: AuthUser): Prisma.MessageThreadWhereInput => (user.role === 'PARENT' ? { parentId: user.id } : { teacherId: user.id });
-const people = {
-  parent: { select: { user: { select: { fullName: true } } } }, teacher: { select: { user: { select: { fullName: true } } } },
-  student: { select: { user: { select: { fullName: true } } } },
-} satisfies Prisma.MessageThreadInclude;
+/** Conversations between a parent and a teacher, never the AI tutor's or a teacher's feedback. */
+const mine = (user: AuthUser) => ({ kind: 'PARENT_TEACHER', ...(user.role === 'PARENT' ? { parentId: user.id } : { teacherId: user.id }) }) satisfies Prisma.MessageWhereInput;
+const people = { parent: { select: { fullName: true } }, teacher: { select: { fullName: true } }, student: { select: { fullName: true } } } satisfies Prisma.MessageInclude;
+const unreadBy = (user: AuthUser) => ({ readAt: null, senderId: { not: user.id } }) satisfies Prisma.MessageWhereInput;
 
 async function ownThread(user: AuthUser, id: string) {
-  const thread = await prisma.messageThread.findFirst({ where: { id, ...mine(user) }, include: people });
-  if (!thread) throw notFound('The conversation');
-  return thread;
+  const first = await prisma.message.findFirst({ where: { id, conversationId: id, ...mine(user) }, include: people });
+  if (!first) throw notFound('The conversation');
+  // The database requires both for this kind of message.
+  return { studentId: first.studentId, parentId: first.parentId!, teacherId: first.teacherId!, student: first.student.fullName, with: (user.role === 'PARENT' ? first.teacher : first.parent)!.fullName };
 }
 
 export async function listThreads(user: AuthUser) {
-  const threads = await prisma.messageThread.findMany({
-    where: mine(user), orderBy: { updatedAt: 'desc' },
-    include: { ...people, messages: { orderBy: { createdAt: 'desc' }, take: 1 }, _count: { select: { messages: { where: { readAt: null, senderId: { not: user.id } } } } } },
-  });
-  return threads.map((t) => ({
-    id: t.id, studentId: t.studentId, student: t.student.user.fullName, with: (user.role === 'PARENT' ? t.teacher : t.parent).user.fullName,
-    lastMessage: t.messages[0]?.body ?? '', updatedAt: t.updatedAt, unread: t._count.messages,
+  const [latest, unread] = await Promise.all([
+    prisma.message.findMany({ where: mine(user), distinct: ['conversationId'], orderBy: { createdAt: 'desc' }, include: people }),
+    prisma.message.groupBy({ by: ['conversationId'], where: { ...mine(user), ...unreadBy(user) }, _count: true }),
+  ]);
+  const waiting = new Map(unread.map((u) => [u.conversationId, u._count]));
+  return latest.map((m) => ({
+    id: m.conversationId, studentId: m.studentId, student: m.student.fullName, with: (user.role === 'PARENT' ? m.teacher : m.parent)!.fullName,
+    lastMessage: m.body, updatedAt: m.createdAt, unread: waiting.get(m.conversationId) ?? 0,
   }));
 }
 
 export async function readThread(user: AuthUser, id: string) {
   const thread = await ownThread(user, id);
-  await prisma.message.updateMany({ where: { threadId: id, readAt: null, senderId: { not: user.id } }, data: { readAt: new Date() } });
-  const messages = await prisma.message.findMany({ where: { threadId: id }, orderBy: { createdAt: 'asc' }, take: 500 });
+  await prisma.message.updateMany({ where: { conversationId: id, ...unreadBy(user) }, data: { readAt: new Date() } });
+  const messages = await prisma.message.findMany({ where: { conversationId: id }, orderBy: { createdAt: 'asc' }, take: 500 });
   return {
-    id, studentId: thread.studentId, student: thread.student.user.fullName, with: (user.role === 'PARENT' ? thread.teacher : thread.parent).user.fullName,
+    id, studentId: thread.studentId, student: thread.student, with: thread.with,
     messages: messages.map((m) => ({ id: m.id, body: m.body, createdAt: m.createdAt, mine: m.senderId === user.id })),
   };
 }
@@ -78,15 +94,16 @@ export async function readThread(user: AuthUser, id: string) {
 export async function contacts(user: AuthUser) {
   const links = await prisma.parentStudentLink.findMany({
     where: user.role === 'PARENT' ? { parentId: user.id } : { student: { enrollments: { some: { course: { teacherId: user.id } } } } },
-    include: {
-      parent: { include: { user: { select: { fullName: true } } } },
-      student: { include: { user: { select: { fullName: true } }, enrollments: { include: { course: { select: { title: true, teacherId: true, teacher: { select: { user: { select: { fullName: true } } } } } } } } } },
+    orderBy: [{ student: { fullName: 'asc' } }, { parent: { fullName: 'asc' } }],
+    select: {
+      relationship: true, parent: { select: { id: true, fullName: true } },
+      student: { select: { id: true, fullName: true, enrollments: { orderBy: { course: { title: 'asc' } }, select: { course: { select: { title: true, teacher: { select: { id: true, fullName: true } } } } } } } },
     },
   });
   if (user.role === 'PARENT') {
     return links.flatMap(({ student }) => student.enrollments.map(({ course }) => ({
-      studentId: student.userId, student: student.user.fullName, personId: course.teacherId, person: course.teacher.user.fullName, about: course.title,
+      studentId: student.id, student: student.fullName, personId: course.teacher.id, person: course.teacher.fullName, about: course.title,
     })));
   }
-  return links.map(({ student, parent, relationship }) => ({ studentId: student.userId, student: student.user.fullName, personId: parent.userId, person: parent.user.fullName, about: relationship }));
+  return links.map(({ student, parent, relationship }) => ({ studentId: student.id, student: student.fullName, personId: parent.id, person: parent.fullName, about: relationship }));
 }

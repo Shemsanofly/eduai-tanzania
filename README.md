@@ -100,7 +100,7 @@ Details are in [docs/design.md](docs/design.md).
 ```
 client/src    components, pages, layouts, dashboards, services, hooks, contexts, routes, i18n, assets, tests
 server/src    config, controllers, middleware, routes, services, persistence, validators, utils, app.ts, server.ts, jobs.ts
-server/prisma schema.prisma, migrations, seed.ts
+server/prisma schema.prisma (15 tables), migrations, seed.ts
 server/tests  tests of the API against a real PostgreSQL database
 e2e/          browser tests
 docs/         design, UML diagrams, UML mapping, demonstration

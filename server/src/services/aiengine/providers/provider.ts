@@ -1,4 +1,5 @@
-import type { Language, QuestionType } from '../../../generated/prisma/client.js';
+import type { Language } from '../../../generated/prisma/client.js';
+import type { QuestionType } from '../../../persistence/stored-lists.js';
 
 export interface DraftQuestion {
   type: Exclude<QuestionType, 'WRITTEN' | 'SHORT_ANSWER'>;

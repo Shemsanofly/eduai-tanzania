@@ -40,7 +40,7 @@ another one that the diagram does not allow.
 |---|---|---|
 | 1 | The package diagram gives `learning` and `aiengine` no arrow to `notification`, but the state machine says "entry / notify teacher" and "entry / notify student". | Both publish a domain event (`utils/events.ts`); `notification` subscribes. The dependency arrows stay as drawn and the notification still happens. |
 | 2 | The sequence diagram saves a recommendation as `PENDING`; the state machine calls it `PendingReview`. | Stored as `PENDING_REVIEW`. `GENERATED` and `APPROVED` are passed through in the same transaction and recorded in the audit log. |
-| 3 | Q8 asks administrators to manage "schools participating in the platform", which conflicts with school-level isolation. | `SchoolAdmin.platformOperator` marks EduAI staff. Only they can list or suspend schools, and they see counts, never student records. A school joins by registering itself. |
+| 3 | Q8 asks administrators to manage "schools participating in the platform", which conflicts with school-level isolation. | `User.platformOperator` marks EduAI staff. Only they can list or suspend schools, and they see counts, never student records. A school joins by registering itself. |
 | 4 | `Assignment 1..* Question`, but the brief has both quizzes and assignments. | One `Assignment` table with a `type`. Objective questions are graded at once; written answers wait for the teacher. |
 | 5 | What exactly is premium? | AI tutor, recommendations, risk alerts, quiz and lesson-plan generation, AI insights. Courses, materials, quizzes, grading, reports and messages always work. |
 | 6 | A payment still waiting for the PIN has no arrow out of `PendingPayment` except `callbackReceived`. | An unanswered prompt times out after 15 minutes. That is treated as a callback with a failed result, so it ends in `PaymentFailed`, from which the admin can retry or cancel. If the money arrives after all, that counts as a retry that succeeds; if the school no longer needs it, it is recorded and the administrator is told. |
@@ -52,6 +52,43 @@ another one that the diagram does not allow.
 | 12 | Two arrows wait for a date (`after(30 days)`, `dateReached`). What fires them? | `src/jobs.ts` runs every ten minutes. Access is also checked against the date on every request, so premium ends on time even between two runs. |
 | 13 | A quiz may allow several attempts. When does the student see the right answers? | After the last attempt or the due date. Until then the result shows which answers were right or wrong, without the key. Practice uses finished work only. |
 | 14 | New results can change a study plan while the teacher reads it. | The approval names the version on the teacher's screen. If the plan has changed since, the answer is `PLAN_CHANGED` and the teacher reads the new version first. |
+
+## Database
+
+The database has 15 tables. It started with one table per class, 34 in all, and was then merged. Three rules decided
+what went together:
+
+1. **Same person.** `User` holds the details of all four roles. CHECK constraints keep them in order: a student always has a
+   school, a registration number, a form and a link code, and only an administrator can be EduAI staff.
+2. **A list that is never read without its owner** is a `jsonb` column of that owner: the questions of an assignment, the
+   answers of an attempt, the steps of a study plan, the materials a student has opened, the sign-ins and the term reports of
+   a person. `persistence/stored-lists.ts` is the only file that knows their types.
+3. **Same shape, other purpose** shares a table with a column that says which one it is: a lesson plan is a `Material` with
+   the type `LESSON_PLAN`, and `Message.kind` separates parent messages, teacher feedback and the AI tutor.
+
+| Table | Also holds |
+|---|---|
+| School, ParentStudentLink, Course, Notification, AuditLog | |
+| User | Student, Teacher, Parent, SchoolAdmin, sign-in sessions, term reports |
+| Enrollment | PerformanceRecord, the materials the student has opened |
+| Material | LessonPlan |
+| Assignment | Question |
+| QuizAttempt | the answers |
+| Recommendation, Alert | the steps of the plan, the teacher's decision |
+| Message | parent messages, feedback, tutor conversations |
+| Subscription | the plan code; prices and names are in `services/subscription/plans.ts` |
+| Payment | the PIN prompt of the sandbox |
+
+What this costs, and what is done about it:
+
+- PostgreSQL has no foreign key into a list. Two triggers take its place: an answer must belong to a question of its
+  assignment, and questions cannot change once somebody has answered them.
+- Forgetting a condition could show a lesson plan to a student or mix two kinds of message. The conditions have one home each
+  (`forStudents`, `mine`, `ofConversation`), and `storage.test.ts` tries every route with the wrong kind.
+- Private columns now sit in tables that are read everywhere. The Prisma client leaves them out unless a query asks for them
+  (`persistence/prisma.ts`).
+- Two requests could overwrite each other's change to one list. Each change is either one SQL statement or holds a row lock.
+- Leaving a course removes the enrolment, and with it the record of which materials were opened. Results stay.
 
 ## State machines
 
@@ -70,13 +107,13 @@ Any transition not in the diagram throws `INVALID_TRANSITION` (HTTP 409).
 
 ## Payments
 
-`MobileMoneyGateway` is an interface. The sandbox implementation keeps its own ledger (`SandboxTransaction`), shows a
+`MobileMoneyGateway` is an interface. The sandbox implementation keeps the state of its prompt beside the payment (`sandboxState`, `sandboxPaid`), shows a
 simulated PIN prompt and sends a signed callback through the same check a real operator would meet. The callback is never trusted: `verifyTransaction` asks the gateway and
 premium is activated only if the result is paid **and** the amount equals the expected amount.
 
 ## Security
 
-- bcrypt hashes; 15-minute access token held in memory; rotating refresh token in an `HttpOnly`, `SameSite=Strict` cookie, stored hashed.
+- bcrypt hashes; 15-minute access token held in memory; rotating refresh token in an `HttpOnly`, `SameSite=Strict` cookie, stored hashed. A token that is used a second time ends its whole session.
 - Role check on the route, ownership check in the service (`checkAssignment`, `verifyLink`, school id on every query).
 - Uploads: allow-list of extensions, content signature check, size limit, random names, served only through an authorised endpoint.
 - Zod validation on every body, query and parameter; Helmet; CORS allow-list; rate limits on sign-in, linking and the tutor.

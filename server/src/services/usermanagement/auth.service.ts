@@ -54,7 +54,7 @@ export async function registerStudent(input: RegisterStudent): Promise<string> {
     prisma.user.create({
       data: {
         fullName: input.fullName, email: input.email, passwordHash, language: input.language, phone: input.phone, role: 'STUDENT', schoolId: school.id, lastLoginAt: new Date(),
-        student: { create: { schoolId: school.id, regNo: input.regNo, form: input.form, interests: input.interests, linkCode: randomCode(8) } },
+        regNo: input.regNo, form: input.form, interests: input.interests, linkCode: randomCode(8),
       },
     }));
   await audit({ schoolId: school.id, actorId: user.id, action: 'USER_REGISTERED', entityType: 'User', entityId: user.id, detail: { role: 'STUDENT' } });
@@ -69,7 +69,7 @@ export async function registerTeacher(input: RegisterTeacher): Promise<void> {
     prisma.user.create({
       data: {
         fullName: input.fullName, email: input.email, passwordHash, language: input.language, phone: input.phone, role: 'TEACHER', status: 'PENDING',
-        schoolId: school.id, teacher: { create: { subjects: input.subjects } },
+        schoolId: school.id, subjects: input.subjects,
       },
     }));
   await audit({ schoolId: school.id, actorId: user.id, action: 'USER_REGISTERED', entityType: 'User', entityId: user.id, detail: { role: 'TEACHER' } });
@@ -80,7 +80,7 @@ export async function registerParent(input: RegisterParent): Promise<string> {
   const passwordHash = await hashPassword(input.password);
   const user = await creatingAccount(() =>
     prisma.user.create({
-      data: { fullName: input.fullName, email: input.email, passwordHash, language: input.language, phone: input.phone, role: 'PARENT', lastLoginAt: new Date(), parent: { create: {} } },
+      data: { fullName: input.fullName, email: input.email, passwordHash, language: input.language, phone: input.phone, role: 'PARENT', lastLoginAt: new Date() },
     }));
   await audit({ actorId: user.id, action: 'USER_REGISTERED', entityType: 'User', entityId: user.id, detail: { role: 'PARENT' } });
   return user.id;
@@ -93,7 +93,7 @@ export async function registerSchool(input: RegisterSchool): Promise<string> {
       data: {
         fullName: input.fullName, email: input.email, passwordHash, language: input.language, phone: input.phone, role: 'SCHOOL_ADMIN', lastLoginAt: new Date(),
         school: { create: { name: input.schoolName, region: input.region, district: input.district, code: randomCode(6), joinCode: randomCode(8) } },
-        schoolAdmin: { create: { position: input.position } },
+        position: input.position,
       },
     }));
   await audit({ schoolId: user.schoolId, actorId: user.id, action: 'SCHOOL_REGISTERED', entityType: 'School', entityId: user.schoolId ?? undefined });

@@ -1,5 +1,5 @@
-import type { Payment, Prisma, Subscription, SubscriptionPlan, SubStatus } from '../../generated/prisma/client.js';
-import { isUniqueViolation, prisma } from '../../persistence/prisma.js';
+import type { Payment as StoredPayment, Prisma, Subscription, SubStatus } from '../../generated/prisma/client.js';
+import { isUniqueViolation, prisma, type Transaction } from '../../persistence/prisma.js';
 import { audit } from '../../utils/audit.js';
 import { randomCode } from '../../utils/codes.js';
 import { conflict, notFound } from '../../utils/errors.js';
@@ -11,6 +11,7 @@ import { templates } from '../notification/templates.js';
 import type { TransactionResult } from './gateways/gateway.js';
 import { mobileMoneyGateway } from './gateways/index.js';
 import { SandboxGateway, type PinOutcome } from './gateways/sandbox.gateway.js';
+import { findPlan, planOf, plans, type Plan } from './plans.js';
 import { subscriptionTransitions, type SubscriptionEvent } from './subscription.machine.js';
 
 const PROMPT_TIMEOUT_MS = 15 * 60_000;
@@ -20,13 +21,17 @@ interface Admin {
   schoolId: string;
 }
 
-export const listPlans = () => prisma.subscriptionPlan.findMany({ where: { active: true }, orderBy: { durationDays: 'asc' } });
+/** Without what the sandbox keeps for itself. */
+type Payment = Omit<StoredPayment, 'sandboxState' | 'sandboxPaid'>;
+
+export const listPlans = () => plans;
+const withPlan = <T extends Subscription>(subscription: T) => ({ ...subscription, plan: planOf(subscription.planCode) });
 
 /**
  * Moves a subscription along one arrow of the diagram. The update only matches while the state is still `from`,
  * so when two callbacks race, one wins and the other gets false.
  */
-async function fire(tx: Prisma.TransactionClient, subscription: Subscription, event: SubscriptionEvent, data: Prisma.SubscriptionUncheckedUpdateManyInput = {}, actorId?: string): Promise<SubStatus | false> {
+async function fire(tx: Transaction, subscription: Subscription, event: SubscriptionEvent, data: Prisma.SubscriptionUncheckedUpdateManyInput = {}, actorId?: string): Promise<SubStatus | false> {
   const to = nextState('Subscription', subscriptionTransitions, subscription.status, event);
   const { count } = await tx.subscription.updateMany({ where: { id: subscription.id, status: subscription.status }, data: { ...data, status: to } });
   if (!count) return false;
@@ -35,23 +40,18 @@ async function fire(tx: Prisma.TransactionClient, subscription: Subscription, ev
 }
 const changedMeanwhile = () => conflict('INVALID_TRANSITION', 'The subscription has just changed. Reload the page.');
 
-async function findPlan(code: string): Promise<SubscriptionPlan> {
-  const plan = await prisma.subscriptionPlan.findFirst({ where: { code, active: true } });
-  if (!plan) throw notFound('The plan');
-  return plan;
-}
 async function own(admin: Admin, id: string) {
-  const subscription = await prisma.subscription.findFirst({ where: { id, schoolId: admin.schoolId }, include: { plan: true } });
+  const subscription = await prisma.subscription.findFirst({ where: { id, schoolId: admin.schoolId } });
   if (!subscription) throw notFound('The subscription');
-  return subscription;
+  return withPlan(subscription);
 }
 
 /** Sequence messages 47 to 49: createSubscription(schoolId, plan), save(PENDING_PAYMENT), requestPayment(amount, phone). */
 export async function createSubscription(admin: Admin, planCode: string, request: PaymentRequest) {
-  const plan = await findPlan(planCode);
+  const plan = findPlan(planCode);
   try {
     return await requestPayment(plan, request, async (tx) => {
-      const subscription = await tx.subscription.create({ data: { schoolId: admin.schoolId, planId: plan.id, status: 'PENDING_PAYMENT' } });
+      const subscription = await tx.subscription.create({ data: { schoolId: admin.schoolId, planCode: plan.code, status: 'PENDING_PAYMENT' } });
       await audit({ schoolId: admin.schoolId, actorId: admin.id, action: 'SUBSCRIPTION_STATE', entityType: 'Subscription', entityId: subscription.id, detail: { from: null, to: 'PENDING_PAYMENT', event: 'create' } }, tx);
       return subscription.id;
     });
@@ -72,11 +72,11 @@ export async function retrySubscription(admin: Admin, id: string, request: Payme
 
 /** Expired --renew--> PendingPayment. The school may choose another plan. */
 export async function renewSubscription(admin: Admin, id: string, planCode: string, request: PaymentRequest) {
-  const [subscription, plan] = await Promise.all([own(admin, id), findPlan(planCode)]);
-  await expireIfDue(subscription);
+  const plan = findPlan(planCode);
+  await expireIfDue(await own(admin, id));
   const current = await own(admin, id);
   return requestPayment(plan, request, async (tx) => {
-    if (!(await fire(tx, current, 'renew', { planId: plan.id, warnedAt: null }, admin.id))) throw changedMeanwhile();
+    if (!(await fire(tx, current, 'renew', { planCode: plan.code, warnedAt: null }, admin.id))) throw changedMeanwhile();
     return id;
   });
 }
@@ -89,7 +89,7 @@ export async function cancelSubscription(admin: Admin, id: string) {
 }
 
 /** `waiting` moves the subscription to PendingPayment. It shares a transaction with the payment, so neither exists without the other. */
-async function requestPayment(plan: SubscriptionPlan, request: PaymentRequest, waiting: (tx: Prisma.TransactionClient) => Promise<string>) {
+async function requestPayment(plan: Plan, request: PaymentRequest, waiting: (tx: Transaction) => Promise<string>) {
   const gateway = mobileMoneyGateway();
   const payment = await prisma.$transaction(async (tx) =>
     tx.payment.create({
@@ -102,7 +102,7 @@ async function requestPayment(plan: SubscriptionPlan, request: PaymentRequest, w
     await settle(payment.reference, { status: 'FAILED', amountReceived: null, gatewayRef: null }, 'GATEWAY_UNAVAILABLE');
   }
   return {
-    subscription: await prisma.subscription.findUniqueOrThrow({ where: { id: payment.subscriptionId }, include: { plan: true } }),
+    subscription: withPlan(await prisma.subscription.findUniqueOrThrow({ where: { id: payment.subscriptionId } })),
     payment: await prisma.payment.findUniqueOrThrow({ where: { id: payment.id } }),
   };
 }
@@ -147,7 +147,7 @@ async function settleLate(reference: string, result: TransactionResult): Promise
 async function settle(reference: string, result: TransactionResult, failure?: string): Promise<void> {
   if (result.status === 'PENDING') return;
   const outcome = await prisma.$transaction(async (tx) => {
-    const payment = await tx.payment.findUniqueOrThrow({ where: { reference }, include: { subscription: { include: { plan: true } } } });
+    const payment = await tx.payment.findUniqueOrThrow({ where: { reference }, include: { subscription: true } });
     const { subscription } = payment;
     if (payment.status !== 'PENDING' || subscription.status !== 'PENDING_PAYMENT') return null;
     const verifying = await fire(tx, subscription, 'callbackReceived');
@@ -157,7 +157,7 @@ async function settle(reference: string, result: TransactionResult, failure?: st
     const amountMatches = result.amountReceived === payment.amount;
     if (result.status === 'PAID' && amountMatches) {
       const now = new Date();
-      const expiry = addDays(now, subscription.plan.durationDays);
+      const expiry = addDays(now, planOf(subscription.planCode).durationDays);
       const saved = await tx.payment.update({
         where: { id: payment.id },
         data: { status: 'VERIFIED', amountReceived: result.amountReceived, gatewayRef: result.gatewayRef, verifiedAt: now, receiptNumber: `EDU-${now.getUTCFullYear()}-${randomCode(8)}` },
@@ -189,26 +189,23 @@ export async function currentSubscription(schoolId: string) {
   const latest = await prisma.subscription.findFirst({ where: { schoolId }, orderBy: { createdAt: 'desc' } });
   if (latest) await expireIfDue(latest);
   const subscription = await prisma.subscription.findFirst({
-    where: { schoolId }, orderBy: { createdAt: 'desc' }, include: { plan: true, payments: { orderBy: { createdAt: 'desc' }, take: 1 } },
+    where: { schoolId }, orderBy: { createdAt: 'desc' }, include: { payments: { orderBy: { createdAt: 'desc' }, take: 1 } },
   });
   const premium = subscription?.status === 'ACTIVE' && !!subscription.expiry && subscription.expiry > new Date();
-  return { subscription, premium, gateway: { simulated: mobileMoneyGateway().simulated } };
+  return { subscription: subscription && withPlan(subscription), premium, gateway: { simulated: mobileMoneyGateway().simulated } };
 }
 
 export async function paymentHistory(schoolId: string) {
-  const [payments, plans] = await Promise.all([
-    prisma.payment.findMany({ where: { subscription: { schoolId } }, orderBy: { createdAt: 'desc' }, take: 100 }),
-    prisma.subscriptionPlan.findMany({ select: { nameEn: true, nameSw: true } }),
-  ]);
+  const payments = await prisma.payment.findMany({ where: { subscription: { schoolId } }, orderBy: { createdAt: 'desc' }, take: 100 });
   // A payment keeps the name the plan had when it was paid. A plan renamed since then has no translation for it.
   const inKiswahili = new Map(plans.map((plan) => [plan.nameEn, plan.nameSw]));
   return payments.map((payment) => ({ ...payment, planNameSw: inKiswahili.get(payment.planName) ?? payment.planName }));
 }
 
 export async function ownPayment(admin: Admin, id: string) {
-  const payment = await prisma.payment.findFirst({ where: { id, subscription: { schoolId: admin.schoolId } }, include: { subscription: { include: { school: true, plan: true } } } });
+  const payment = await prisma.payment.findFirst({ where: { id, subscription: { schoolId: admin.schoolId } }, include: { subscription: { include: { school: true } } } });
   if (!payment) throw notFound('The payment');
-  return payment;
+  return { ...payment, subscription: withPlan(payment.subscription) };
 }
 
 /** For when a callback got lost: asks the gateway now. */
@@ -230,17 +227,16 @@ async function expireIfDue(subscription: Subscription): Promise<void> {
   if (subscription.status !== 'ACTIVE' || !subscription.expiry || subscription.expiry > new Date()) return;
   const moved = await prisma.$transaction((tx) => fire(tx, subscription, 'dateReached'));
   if (!moved) return;
-  const plan = await prisma.subscriptionPlan.findUniqueOrThrow({ where: { id: subscription.planId } });
-  await sendPush({ userIds: await adminIds(subscription.schoolId), type: 'SUBSCRIPTION_EXPIRED', link: '/app/subscription', content: templates.subscriptionExpired(plan.nameEn) });
+  await sendPush({ userIds: await adminIds(subscription.schoolId), type: 'SUBSCRIPTION_EXPIRED', link: '/app/subscription', content: templates.subscriptionExpired(planOf(subscription.planCode).nameEn) });
 }
 
 /** Active --dateReached [today > expiry]--> Expired, and a warning seven days before. */
 export async function expireSubscriptions(): Promise<void> {
   for (const subscription of await prisma.subscription.findMany({ where: { status: 'ACTIVE', expiry: { lte: new Date() } } })) await expireIfDue(subscription);
-  const ending = await prisma.subscription.findMany({ where: { status: 'ACTIVE', warnedAt: null, expiry: { lte: new Date(Date.now() + WARN_DAYS * DAY_MS) } }, include: { plan: true } });
-  for (const { id, schoolId, plan, expiry } of ending) {
+  const ending = await prisma.subscription.findMany({ where: { status: 'ACTIVE', warnedAt: null, expiry: { lte: new Date(Date.now() + WARN_DAYS * DAY_MS) } } });
+  for (const { id, schoolId, planCode, expiry } of ending) {
     await prisma.subscription.update({ where: { id }, data: { warnedAt: new Date() } });
-    await sendPush({ userIds: await adminIds(schoolId), type: 'SUBSCRIPTION_ENDING', link: '/app/subscription', content: templates.subscriptionEnding(plan.nameEn, expiry!) });
+    await sendPush({ userIds: await adminIds(schoolId), type: 'SUBSCRIPTION_ENDING', link: '/app/subscription', content: templates.subscriptionEnding(planOf(planCode).nameEn, expiry!) });
   }
 }
 
